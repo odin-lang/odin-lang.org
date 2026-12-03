@@ -491,9 +491,7 @@ array := [?]int { 10, 20, 30, 40, 50 }
 
 #### `for` loop unrolling
 
-The `#unroll` directive takes a `for` loop and expands it at compile-time to the individual statements, repeated for as many times as the loop would normally iterate. This may result in performance improvements or provides the ability to repeat a set of instructions a limited number of times without explicitly writing each out in repetition.
-
-Please note that `#unroll` may only be used with ranged `for` loops that have constant intervals known at compile-time.
+The `#unroll` directive makes copies of a `for` loop's body at compile time. Without a count, the loop is unrolled fully: one copy per iteration. The number of iterations must be known at compile time. The loop can be over a constant range, a fixed or enumerated array, a `#soa` fixed array, a constant string, or an enum type.
 
 ```odin
 x: [4]u8 = 0xFF
@@ -502,6 +500,65 @@ y: [4]u8 = 0x88
 	x[i] ~= y[i]
 }
 ```
+
+With a count, `#unroll(N)` runs the body in groups of `N` copies, then handles the iterations that are left. The number of iterations may be known only at run time. The loop can be over a fixed array, a slice, a dynamic array, a fixed-capacity dynamic array, any of their `#soa` forms, an enumerated array, an enum type, or an integer or enum range.
+
+```odin
+scale :: proc(values: []f32, k: f32) {
+	#unroll(4) for &x in values {
+		x *= k
+	}
+}
+```
+
+`N` must be a constant of at least 1, and can be a polymorphic parameter (`$N`). `simd.NATIVE_SIMD_BIT_WIDTH` from `core:simd` gives the size of the target's vector registers in bits, for a count that matches them.
+
+A third loop value, the lane, is the index modulo `N`. It is a read-only `int`. Copy `k` of every group has lane `k`. One accumulator per lane breaks the chain of additions into `N` independent chains, and LLVM can then combine the copies into vector instructions:
+
+```odin
+sums: [4]f32
+#unroll(4) for x, _, lane in values {
+	sums[lane] += x
+}
+total := sums[0] + sums[1] + sums[2] + sums[3]
+```
+
+The `tail` argument decides how the iterations left after the last group run:
+
+| `tail=` | Iterations left after the last group |
+|---|---|
+| `.Loop` (the default) | Run in a loop, one copy at a time. |
+| `.Unrolled` | Run as up to `N-1` more copies, each checking first whether an iteration is left. |
+| `.None` | Not allowed: the number of iterations must be a multiple of `N`. A constant count that isn't is a compile-time error. Otherwise the leftovers panic at run time, like a failed bounds check. With bounds checks off they are skipped. |
+
+```odin
+#unroll(4, tail=.None) for x in values { // len(values) must be a multiple of 4
+	process(x)
+}
+```
+
+`#unroll(1)` keeps a loop as it is written: LLVM doesn't unroll it any further, though it may still vectorize it. It also applies to C-style loops, where a larger count is an error:
+
+```odin
+#unroll(1) for i := 0; i < n; i += 1 {
+	process(i)
+}
+```
+
+An unrolled loop behaves the same as the plain loop. `&x`, `break`, `continue`, labels, and `defer` work in every form, and the loop reads its source when the plain loop would. For example, a dynamic array that grows in the body is seen to grow.
+
+```odin
+outer: for &row in rows {
+	#unroll(4) for &x in row {
+		if x < 0 {
+			break outer
+		}
+		x *= 2
+	}
+}
+```
+
+Strings, maps, bit sets, iterator procedures, and float ranges can't be unrolled with a count.
 
 ### `if` statement
 

@@ -30,6 +30,8 @@ Download the latest monthly or nightly release and look over the release require
 <a href="https://github.com/odin-lang/Odin/releases" class="btn btn-outline-primary">Latest Release</a>
 <a href="/docs/nightly" class="btn btn-outline-primary">Latest Nightly Builds</a>
 
+On Windows? There's an unofficial [Windows Odin Installer](https://github.com/karl-zylinski/odin-installer).
+
 ### Release requirements / notes
 
 **Windows:**
@@ -38,7 +40,7 @@ Download the latest monthly or nightly release and look over the release require
 If you don't have this already, you can [download the installer here](https://visualstudio.microsoft.com/downloads/#build-tools-for-visual-studio-2022).
 Make sure to at least click on "Desktop development with C++" and tick the boxes for MSVC and the Windows SDK.
 It should look something like:
-<img src="/images/microsoft-installer.png" width="75%" alt="Microsoft Installer with Desktop development with C++, MSVC, and Windows SDK checked" />
+<img src="/images/microsoft-installer.png" width="75%" style="display: block;" alt="Microsoft Installer with Desktop development with C++, MSVC, and Windows SDK checked" />
     * If you want the smallest install possible, there is a [third-party script](https://gist.github.com/mmozeiko/7f3162ec2988e81e56d5c4e22cde9977) that installs only the things that are needed
 * Optionally [add the Odin compiler directory to the PATH environment variable](https://duckduckgo.com/?q=add+to+path+windows) so `odin.exe` is accessible everywhere on your computer
 
@@ -77,7 +79,7 @@ Note that these packages are configured by third-parties and may be flawed, plea
 If you don't have this already, you can [download the installer here](https://visualstudio.microsoft.com/downloads/#build-tools-for-visual-studio-2022).
 Make sure to at least click on "Desktop development with C++" and tick the boxes for MSVC and the Windows SDK.
 It should look something like:
-    <img src="/images/microsoft-installer.png" width="75%" alt="Microsoft Installer with Desktop development with C++, MSVC, and Windows SDK checked" />
+    <img src="/images/microsoft-installer.png" width="75%" style="display: block;"  alt="Microsoft Installer with Desktop development with C++, MSVC, and Windows SDK checked" />
     * If you want the smallest install possible, there is a [third-party script](https://gist.github.com/mmozeiko/7f3162ec2988e81e56d5c4e22cde9977) that installs only the things that are needed
 2. Your command prompt will probably not have the Microsoft Build Tools set up by default, there are 2 ways to set it up if it isn't:
     * run the `x64 Native Tools Command Prompt for VS20xx` shortcut bundled with Visual Studio (search in start menu), or

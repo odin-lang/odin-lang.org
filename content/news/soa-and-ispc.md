@@ -344,26 +344,17 @@ export uniform float total(uniform float x[],
 ```
 <--->
 ```odin
-V :: #simd[8]f32
-
 total :: proc(x: []f32) -> f32 {
-	sums: V
-	n := len(x) / 8
-	for k in 0..<n {
-		sums += simd.from_slice(V, x[8*k:])
+	sums: [8]f32
+	#unroll(8) for v, _, lane in x {
+		sums[lane] += v
 	}
-	sum := simd.reduce_add_pairs(sums)
-	for v in x[8*n:] {
-		sum += v
-	}
-	return sum
+	return simd.reduce_add_pairs(simd.from_array(sums))
 }
 ```
 {{< /side-by-side >}}
 
-The plain `for v in x { sum += v }` isn't vectorized in Odin, because floating-point addition isn't associative. Split a sum into partial sums and the result can change, and Odin won't change your result behind your back. (Integer sums don't have that problem, and they are vectorized.) Writing the partial sums yourself brings the loop from 50 ms down to 7 ms. The price is a three-line tail for the leftover elements, which ISPC's `foreach` handles for you.
-
-**Note:** ISPC's version needs no tail, but its result depends on the gang size. Summing `1e8` and 1,002 ones gives 100,000,752 with a gang of 4, 100,000,880 with 8, and 100,000,944 with 16.
+The plain `for v in x { sum += v }` isn't vectorized in Odin, because floating-point addition isn't associative. Split a sum into partial sums and the result can change, and Odin won't change your result behind your back. (Integer sums don't have that problem, and they are vectorized.) So you split it yourself. `#unroll(8)` copies the loop body eight times, and `lane` says which copy you're in, from 0 to 7. LLVM turns the eight `sums[lane] += v` into vector adds, and the loop goes from 50 ms down to 7 ms. There's no tail to write either. When the length isn't a multiple of eight, the last few elements go through the same body. An `#simd[8]f32` of partial sums is just as fast, but then the leftover elements need a loop of their own.
 
 ## Lookups
 
@@ -382,12 +373,11 @@ export void lookup(uniform float table[],
 ```
 <--->
 ```odin
-lookup :: proc(table:         [^]f32,
-               idx:           [^]i32,
-               #no_alias out: [^]f32,
-               n:             int) {
-	for i in 0..<n {
-		out[i] = table[idx[i]]
+lookup :: proc(table:         []f32,
+               idx:           []i32,
+               #no_alias out: []f32) #no_bounds_check {
+	for j, i in idx {
+		out[i] = table[j]
 	}
 }
 ```
@@ -395,7 +385,7 @@ lookup :: proc(table:         [^]f32,
 
 ISPC gathers on any target that has a gather instruction. It's allowed to assume `out` doesn't overlap `table`, because `foreach` iterations must not depend on each other. An Odin loop runs in order, and as far as LLVM knows, `out` might overlap `table`, so it keeps the loop scalar until you say otherwise with `#no_alias`. Even then it only gathers where gathers are fast, which means `-microarch:skylake` or a Zen 4 with `-microarch:native`, but not the generic `x86-64-v3`.
 
-**Note:** At the time of writing, `#no_alias` only goes on pointer parameters, which is why this version takes multi-pointers and a length, just like the ISPC one.
+**Note:** The `#no_bounds_check` matters here. Without it, every `out[i]` and `table[j]` is checked against its slice's length, and LLVM won't vectorize a loop that might stop partway through. It stays scalar and takes about 50% longer.
 
 ## Stopping Early
 
@@ -609,7 +599,7 @@ Both add the numbers in a different order from the plain loop, and for floats th
 
 ISPC is a domain-specific language for kernels. You write the code for one program instance and say which values vary across the lanes, and the compiler takes it from there. It runs the code across the gang and masks whatever the instances disagree on. Odin is a general-purpose language. `#soa` gives you the layout, a loop stays a loop, and you pick the vector width when it matters.
 
-ISPC does a lot for you implicitly. It masks every branch on every target, handles the last partial gang, comes with cross-lane helpers such as `foreach_unique` and scans for `and` and `or`, builds for several targets at once, and spreads work over the cores with `launch`. Odin can do all of this too, but you write it yourself, using a branch-free form or packets instead of masking, a tail loop, `core:simd` for the cross-lane work, `@(enable_target_feature)` for dispatch, and `core:thread` for the cores.
+ISPC does a lot for you implicitly. It masks every branch on every target, comes with cross-lane helpers such as `foreach_unique` and scans for `and` and `or`, builds for several targets at once, and spreads work over the cores with `launch`. Odin can do all of this too, but you write it yourself, using a branch-free form or packets instead of masking, `core:simd` for the cross-lane work, `@(enable_target_feature)` for dispatch, and `core:thread` for the cores. Both handle the last partial gang for you, ISPC in `foreach` and Odin in `#unroll`.
 
 The cost of all that help is that the target decides more than you'd think. The gang size changes the performance, `soa<8>` blocks that stop matching fall back to gathers, and a floating-point sum can come out differently depending on what you compiled for. In Odin, loops run in order, vectorizing never changes your result, and the width you write is the width you get. The kernel lives in the same program as everything else, and bounds checks and zeroed variables are on by default. The flip side is that you sometimes have to make the call yourself, and on the Zen 4, masked and compress stores helped on some builds and hurt on others.
 

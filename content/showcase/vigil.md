@@ -1,18 +1,19 @@
 ---
 title: Vigil
 slug: vigil
-summary: A portable, software-rendered desktop workspace for packages, symbols, documentation, and source navigation.
+summary: A GPU-rendered native workspace browser and docs reader for Odin codebases, with fast in-memory loading, symbol search, tabs, and splits.
 author: Michael Kutowski
 date: '2026-08-03'
 lastmod: '2026-08-03T12:00:00Z'
 categories:
   - showcase
 type: redirect
-redirect: https://mktwsk.xyz/vigil
-showcase_description: A portable, software-rendered desktop workspace for packages, symbols, documentation, and source navigation.
-showcase_hero_description: Vigil is a portable, software-rendered desktop workspace for packages, symbols, documentation, and source navigation.
+redirect: https://mktwsk.com/vigil/
+showcase_description: A GPU-rendered native workspace browser and docs reader for Odin codebases, with fast in-memory loading, symbol search, tabs, and splits.
+showcase_hero_description: Vigil is a GPU-rendered native workspace browser and docs reader for Odin codebases, with fast in-memory loading, symbol search, tabs, and splits.
 showcase_kind: Tools
 showcase_model: Commercial
+showcase_status: Free to use
 showcase_platforms: windows,linux,macos
 showcase_preview: /images/showcase/vigil_overview.png
 showcase_preview_type: image

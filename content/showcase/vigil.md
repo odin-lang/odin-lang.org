@@ -15,7 +15,7 @@ showcase_kind: Tools
 showcase_model: Commercial
 showcase_status: Free to use
 showcase_platforms: windows,linux,macos
-showcase_preview: /images/showcase/vigil_overview.png
+showcase_preview: /images/showcase/vigil-preview.webp
 showcase_preview_type: image
-showcase_video: /images/showcase/vigil_theme_showcase.webm
+showcase_video: /images/showcase/vigil-preview.mp4
 ---

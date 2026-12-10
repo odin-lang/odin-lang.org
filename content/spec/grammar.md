@@ -44,7 +44,7 @@ STRING_LIT       = '"' { CHAR | ESCAPE_SEQ } '"' ;
 RAW_STRING_LIT   = "`" { ANY_CHAR } "`" ;
 
 ESCAPE_SEQ       = "\" ( "a" | "b" | "e" | "f" | "n" | "r" | "t" | "v"
-                 | "\\" | '"' | "'"
+                 | "\" | '"' | "'"
                  | OCT_DIGIT OCT_DIGIT OCT_DIGIT
                  | "x" HEX_DIGIT HEX_DIGIT
                  | "u" HEX_DIGIT HEX_DIGIT HEX_DIGIT HEX_DIGIT

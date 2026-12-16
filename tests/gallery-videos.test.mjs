@@ -7,15 +7,18 @@ import { setupGalleryVideos } from "../themes/odin/static/js/gallery-videos.js";
 function simulate(t, { type = "4g", cores = 8, memory = 8, saveData = false, reduced = false } = {}) {
     const connection = Object.assign(new EventTarget(), { effectiveType: type, saveData });
     const preference = Object.assign(new EventTarget(), { matches: reduced });
-    const videos = Array.from({ length: 4 }, () => Object.assign(new EventTarget(), {
-        dataset: { original: "full" },
+    const videos = Array.from({ length: 4 }, (_, i) => Object.assign(new EventTarget(), {
+        dataset: { original: "full" + i },
         parentElement: { classList: { add() {}, remove() {} } },
-        closest: () => new EventTarget(),
+        card: Object.assign(new EventTarget(), { matches() { return this.selected; } }),
+        closest() { return this.card; },
+        hasAttribute(name) { return name === "data-src-256"; },
         getAttribute(name) { return name === "src" ? this.src : name.slice(-3); },
         removeAttribute(name) { delete this[name]; },
         currentTime: 0, readyState: 4, total: 0, dropped: 0,
         getVideoPlaybackQuality() { return { totalVideoFrames: this.total, droppedVideoFrames: this.dropped }; },
-        play() { this.paused = false; return Promise.resolve(); },
+        starts: 0,
+        play() { this.starts++; this.paused = false; return Promise.resolve(); },
         pause() { this.paused = true; },
         load() {}
     }));
@@ -41,7 +44,8 @@ function simulate(t, { type = "4g", cores = 8, memory = 8, saveData = false, red
             else delete globalThis[name];
         });
     }
-    setupGalleryVideos();
+    const renderPressure = [];
+    setupGalleryVideos(busy => renderPressure.push(busy));
     const refresh = () => notify(videos.map(target => ({ target, intersectionRatio: 1 })));
     refresh();
     const sources = () => videos.map(v => v.src).filter(Boolean);
@@ -52,7 +56,7 @@ function simulate(t, { type = "4g", cores = 8, memory = 8, saveData = false, red
                 if (v.paused || !v.src || stalled) continue;
                 v.currentTime += interval / 1000;
                 v.total++;
-                if (drop && v.total % 5 === 0) v.dropped++;
+                if ((drop || v.drop) && v.total % 5 === 0) v.dropped++;
             }
             frame?.(now);
         }
@@ -63,7 +67,7 @@ function simulate(t, { type = "4g", cores = 8, memory = 8, saveData = false, red
         connection.dispatchEvent(new Event("change"));
         return sources();
     }
-    return { videos, sources, advance, change, refresh };
+    return { videos, sources, advance, change, refresh, renderPressure };
 }
 
 test("2G and Data Saver prevent requests and stop existing streams", t => {
@@ -86,15 +90,33 @@ for (const profile of [{ cores: 2 }, { memory: 2 }, { type: null, cores: null, m
         assert.deepEqual(env.sources(), ["256", "256"]);
         assert.equal(env.advance(4200).length, 3);
         assert.equal(env.advance(4200).length, 4);
-        assert.deepEqual(env.advance(10500), Array(4).fill("384"));
+        assert.deepEqual(env.advance(10500), ["384", "256", "256", "256"]);
+        assert.deepEqual(env.advance(12500), Array(4).fill("384"));
     });
 }
 
 test("a fast page with stalled media backs off and later probes for recovery", t => {
     const env = simulate(t, { type: "3g" });
     assert.deepEqual(env.advance(4500, { stalled: true }), []);
+    assert.deepEqual(env.renderPressure, []);
     assert.deepEqual(env.advance(12500), ["256"]);
     assert.deepEqual(env.advance(4500), ["256", "256"]);
+});
+
+test("ease decorative motion at 30 fps while keeping every video running", t => {
+    const env = simulate(t);
+    assert.deepEqual(env.advance(6500, { interval: 33 }), Array(4).fill("384"));
+    assert.deepEqual(env.renderPressure, [true, true, true]);
+});
+
+test("ease decorative motion before cutting playback and wait for smooth recovery", t => {
+    const env = simulate(t);
+    assert.deepEqual(env.advance(2300, { interval: 55 }), Array(4).fill("384"));
+    assert.deepEqual(env.renderPressure, [true]);
+    env.advance(4000);
+    assert.deepEqual(env.renderPressure, [true]);
+    env.advance(2200);
+    assert.deepEqual(env.renderPressure, [true, false]);
 });
 
 test("a stalled clip gives up its slot before a healthy clip", t => {
@@ -113,11 +135,32 @@ test("a visibility update during a slow start keeps the same download", t => {
     assert.deepEqual(env.advance(2300), ["256"]);
 });
 
+test("a single decoder dropping frames does not restart healthy clips or immediately retry", t => {
+    const env = simulate(t);
+    env.videos[1].drop = true;
+    assert.deepEqual(env.advance(6300), ["384", "256", "384", "384"]);
+    env.videos[1].drop = false;
+    assert.deepEqual(env.advance(50000), ["384", "256", "384", "384"]);
+    assert.deepEqual(env.advance(13000), Array(4).fill("384"));
+    assert.deepEqual(env.videos.map(v => v.starts), [1, 3, 1, 1]);
+});
+
+test("expanded cards get the first slot and quality upgrade", t => {
+    const env = simulate(t, { cores: 2 });
+    const card = env.videos[3].card;
+    card.selected = true;
+    card.dispatchEvent(new Event("expandedchange"));
+    assert.equal(env.videos[3].src, "256");
+    assert.deepEqual(env.advance(19000), ["256", "256", "256", "384"]);
+});
+
 for (const load of [{ interval: 55 }, { drop: true }]) {
     test("sustained pressure lowers resolution before concurrency " + JSON.stringify(load), t => {
         const env = simulate(t);
-        assert.deepEqual(env.advance(6250, load), Array(4).fill("256"));
-        assert.ok(env.advance(6200, load).length < 4);
+        const first = env.advance(6250, load);
+        assert.equal(first.length, 4);
+        assert.ok(first.includes("256"));
+        assert.ok(env.advance(11000, load).length < 4);
         assert.equal(env.advance(14000).length, 4);
     });
 }

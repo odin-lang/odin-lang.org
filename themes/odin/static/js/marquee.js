@@ -3,7 +3,8 @@ import { setupGalleryVideos } from "./gallery-videos.js";
 (() => {
     const toggle = document.getElementById("motion-toggle");
     const reduced = matchMedia("(prefers-reduced-motion: reduce)");
-    const setVideoPause = setupGalleryVideos();
+    const waves = document.querySelector(".home-waves");
+    const setVideoPause = setupGalleryVideos(busy => waves.classList.toggle("simple", busy));
     const lanes = [];
     let paused = reduced.matches;
 
@@ -120,6 +121,7 @@ import { setupGalleryVideos } from "./gallery-videos.js";
         };
         function close() {
             expanded?.classList.remove("expanded");
+            expanded?.dispatchEvent(new Event("expandedchange"));
             expanded = null;
         }
         document.addEventListener("pointerdown", event => {
@@ -137,6 +139,7 @@ import { setupGalleryVideos } from "./gallery-videos.js";
                 event.preventDefault();
                 expanded = card;
                 card.classList.add("expanded");
+                card.dispatchEvent(new Event("expandedchange"));
                 reveal(card);
             }
         };

@@ -1,16 +1,19 @@
 // The marquee and both galleries share one playback budget per page.
 // No video URL is attached to a media element until it wins a slot.
-export function setupGalleryVideos() {
+export function setupGalleryVideos(onRenderPressure) {
     const connection = navigator.connection || navigator.mozConnection || navigator.webkitConnection;
     const reducedData = matchMedia("(prefers-reduced-data: reduce)");
     const reducedMotion = matchMedia("(prefers-reduced-motion: reduce)");
     const visible = new Map();
     const active = new Set();
     const retained = new Set();
+    // The marquee contains two copies of each clip. Remember costly upgrades across both.
+    const retryQuality = new Map();
     let paused = reducedMotion.matches;
     let blocked, compact, limit, initialLimit;
     let request = 0, previous = 0, since = 0, frames = 0, slow = 0;
-    let pressure = 0, stable = 0, retryAt = 0;
+    let pressure = 0, stable = 0, retryAt = 0, upgradeAt = 0;
+    let smoothWindows = 0;
 
     function configure() {
         const type = connection?.effectiveType;
@@ -24,6 +27,7 @@ export function setupGalleryVideos() {
         if (blocked === postersOnly && initialLimit === startLimit) return;
         blocked = postersOnly;
         compact = startLimit !== Infinity;
+        if (compact) for (const video of active) video.compact = true;
         initialLimit = limit = startLimit;
         retryAt = 0;
         resetWindow();
@@ -49,11 +53,14 @@ export function setupGalleryVideos() {
 
     function source(video) {
         const small = video.getAttribute("data-src-256");
-        if (compact && small) return small;
+        if (video.compact && small) return small;
         return video.getAttribute("data-src-384") || video.dataset.original;
     }
 
     function start(video) {
+        if (!active.has(video) && !retained.has(video)) {
+            video.compact = compact || retryQuality.get(video.dataset.original) > performance.now();
+        }
         const url = source(video);
         if (active.has(video) && video.getAttribute("src") === url) return;
         clearTimeout(video.releaseTimer);
@@ -61,11 +68,13 @@ export function setupGalleryVideos() {
         active.add(video);
         if (video.getAttribute("src") !== url) {
             const time = video.currentTime;
+            video.parentElement.classList.remove("is-video-ready");
             video.src = url;
             if (time) video.currentTime = time;
         }
         video.progressAt = performance.now();
         video.stalled = false;
+        video.struggling = false;
         video.lastTime = video.currentTime;
         video.bufferedLate = false;
         video.waitingSince = undefined;
@@ -81,12 +90,16 @@ export function setupGalleryVideos() {
         });
     }
 
+    function byPriority(a, b) {
+        return b.priority - a.priority || a.stalled - b.stalled || visible.get(b) - visible.get(a)
+            || active.has(b) - active.has(a);
+    }
+
     function rank() {
         const idle = blocked || paused || document.hidden || !visible.size;
         const candidates = idle ? [] : [...visible.keys()].filter(video => !video.denied);
         // A stalled clip should yield its slot before a healthy one.
-        candidates.sort((a, b) => b.priority - a.priority || a.stalled - b.stalled || visible.get(b) - visible.get(a)
-            || active.has(b) - active.has(a));
+        candidates.sort(byPriority);
         const wanted = new Set(candidates.slice(0, limit));
         if (blocked || document.hidden || compact) retained.forEach(release);
         for (const video of active) {
@@ -105,7 +118,10 @@ export function setupGalleryVideos() {
 
     function resetWindow() {
         previous = since = frames = slow = pressure = stable = 0;
-        for (const video of active) video.sample = null;
+        for (const video of active) {
+            video.sample = null;
+            video.struggling = false;
+        }
     }
 
     // A smooth page can still have no usable video. Check media progress as
@@ -119,13 +135,18 @@ export function setupGalleryVideos() {
         if (now - since < 2000) return;
 
         const troubled = [];
+        const struggling = [];
         let total = 0, dropped = 0, moving = 0;
         for (const video of active) {
             const quality = video.getVideoPlaybackQuality?.();
             const old = video.sample;
+            let dropping = false;
             if (quality && old && quality.totalVideoFrames >= old.totalVideoFrames) {
-                total += quality.totalVideoFrames - old.totalVideoFrames;
-                dropped += quality.droppedVideoFrames - old.droppedVideoFrames;
+                const count = quality.totalVideoFrames - old.totalVideoFrames;
+                const lost = quality.droppedVideoFrames - old.droppedVideoFrames;
+                total += count;
+                dropped += lost;
+                dropping = count >= 20 && lost > count * .08;
             }
             video.sample = quality;
             if (!video.paused && video.readyState >= 3 && video.currentTime !== video.lastTime) {
@@ -138,11 +159,21 @@ export function setupGalleryVideos() {
             }
             video.bufferedLate = false;
             video.lastTime = video.currentTime;
+            const problem = dropping || troubled.includes(video);
+            if (problem && video.struggling) struggling.push(video);
+            video.struggling = problem;
         }
 
         const stalled = troubled.length;
-        const bad = slow > frames * .18 || (total >= 30 && dropped > total * .08) || stalled > 0;
+        const overloaded = slow > frames * .18 || (total >= 30 && dropped > total * .08);
+        const bad = overloaded || stalled > 0;
         const good = slow < frames * .05 && (!total || dropped < total * .025);
+        // Back off decorative effects before cutting video quality. Network
+        // stalls alone don't indicate that rendering is expensive.
+        const frameMs = (now - since) / frames;
+        smoothWindows = good && frameMs < 22 ? smoothWindows + 1 : 0;
+        if (overloaded || frameMs > 25 || slow > frames * .05) onRenderPressure?.(true);
+        else if (smoothWindows === 3) onRenderPressure?.(false);
         pressure = bad ? pressure + 1 : 0;
         stable = good && moving && !stalled ? stable + 1 : 0;
         frames = slow = 0;
@@ -154,15 +185,24 @@ export function setupGalleryVideos() {
                 limit = 1;
                 rank();
             }
-        } else if (pressure >= 2) {
-            // Lower the cost per clip before reducing concurrency.
-            if (!compact) compact = true;
-            else if (stalled && moving) {
+        } else if (pressure >= 2 || struggling.length) {
+            // Only change the affected sources. For general page jank, start
+            // with the least visible half and protect the user's selection.
+            const affected = struggling.length ? struggling : [...active].sort(byPriority).reverse();
+            const large = affected.filter(v => !v.compact && v.hasAttribute("data-src-256"));
+            if (!struggling.length) large.length = Math.ceil(large.length / 2);
+            if (large.length) {
+                for (const video of large) {
+                    video.compact = true;
+                    retryQuality.set(video.dataset.original, now + 60000);
+                }
+            } else if (struggling.length && struggling.length < active.size) {
                 // Keep a slow download in place until we actually need its slot.
-                for (const video of troubled) video.stalled = true;
-                limit = Math.max(1, active.size - stalled);
-            }
-            else limit = Math.floor(active.size * .75);
+                for (const video of struggling) video.stalled = true;
+                limit = active.size - struggling.length;
+            } else limit = Math.floor(active.size * .75);
+            if (!struggling.length || struggling.length === active.size || !large.length) compact = true;
+            upgradeAt = now + 10000;
             if (!limit) retryAt = now + 12000;
             resetWindow();
             rank();
@@ -171,10 +211,15 @@ export function setupGalleryVideos() {
             limit++;
             stable = 0;
             rank();
-        } else if (stable >= 5 && compact && !connectionIsSlow()) {
-            compact = false;
-            resetWindow();
-            rank();
+        } else if (stable >= 5 && now >= upgradeAt && !connectionIsSlow() && moving === active.size) {
+            // Upgrade one stream at a time, after filling available slots.
+            const next = [...active].sort(byPriority).find(v => v.compact &&
+                v.hasAttribute("data-src-256") && !(retryQuality.get(v.dataset.original) > now));
+            if (next) {
+                next.compact = false;
+                upgradeAt = now + 4000;
+                start(next);
+            } else if ([...active].every(v => !v.compact)) compact = false;
         }
     }
 
@@ -201,7 +246,7 @@ export function setupGalleryVideos() {
             video.priority = card.matches(":hover, :focus, .expanded");
             rank();
         }
-        for (const event of ["pointerenter", "pointerleave", "focus", "blur"]) {
+        for (const event of ["pointerenter", "pointerleave", "focus", "blur", "expandedchange"]) {
             card.addEventListener(event, prioritize);
         }
         video.addEventListener("waiting", () => {

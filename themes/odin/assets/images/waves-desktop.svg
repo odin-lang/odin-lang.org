@@ -1,0 +1,31 @@
+{{ $side := . }}
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 -51 1440 612" preserveAspectRatio="none" fill="none" stroke="#43bfff" stroke-width=".85">
+    {{ if $side }}<defs>
+        <linearGradient id="wave-fade" gradientUnits="userSpaceOnUse" x1="760" x2="960" y1="0" y2="0">
+            <stop stop-color="#43bfff" stop-opacity="0"/><stop offset="1" stop-color="#43bfff"/>
+        </linearGradient>
+    </defs>{{ end }}
+    {{/* Build smooth cubic segments every 48 units. The horizontal control
+         offsets are one third of the interval, with matching tangents at joins. */}}
+    <g{{ if $side }} stroke="url(#wave-fade)"{{ end }}>
+        {{ range $j := seq 0 63 }}
+            {{- $path := "" -}}
+            {{- $dx := cond (eq $side 0) 16 -16 -}}
+            {{- range $x := seq 0 48 816 -}}
+                {{- $a := add (div $x 104.0) (mul $j 0.022) (mul $side 2) -}}
+                {{- $b := add (div $x 64.0) (mul $j -0.052) $side -}}
+                {{- $c := add (div $x 41.0) (mul $j 0.027) (mul $side 4) -}}
+                {{- $y := add 218 (mul $j 3.8) (mul 63 (math.Sin $a)) (mul 38 (math.Cos $b)) (mul 23 (math.Sin $c)) -}}
+                {{- $dy := add (mul 9.69231 (math.Cos $a)) (mul -9.5 (math.Sin $b)) (mul 8.97561 (math.Cos $c)) -}}
+                {{- $px := cond (eq $side 0) $x (sub 1440 $x) -}}
+                {{- if eq $x 0 -}}
+                    {{- $path = printf "M%d %.1fC%d %.1f" $px $y (add $px $dx) (add $y $dy) -}}
+                {{- else -}}
+                    {{- $join := cond (eq $x 48) " " "S" -}}
+                    {{- $path = printf "%s%s%d %.1f %d %.1f" $path $join (sub $px $dx) (sub $y $dy) $px $y -}}
+                {{- end -}}
+            {{- end -}}
+            <path d="{{ $path }}"/>
+        {{ end }}
+    </g>
+</svg>

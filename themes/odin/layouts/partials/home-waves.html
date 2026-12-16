@@ -1,0 +1,11 @@
+{{- $desktop := resources.Get "images/waves-desktop.svg" -}}
+{{- $left := $desktop | resources.ExecuteAsTemplate "images/waves-left.svg" 0 | minify | fingerprint -}}
+{{- $right := $desktop | resources.ExecuteAsTemplate "images/waves-right.svg" 1 | minify | fingerprint -}}
+{{- $mobile := resources.Get "images/waves-mobile.svg" | resources.ExecuteAsTemplate "images/waves-phone.svg" . | minify | fingerprint -}}
+<style>
+    .home-waves {
+        --wave-left: url("{{ $left.RelPermalink }}");
+        --wave-right: url("{{ $right.RelPermalink }}");
+        --wave-mobile: url("{{ $mobile.RelPermalink }}");
+    }
+</style>

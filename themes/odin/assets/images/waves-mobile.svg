@@ -1,0 +1,7 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="-39 -24 468 288" preserveAspectRatio="none" fill="none" stroke="#43bfff" stroke-width="1.85">
+    <g transform="translate(0 256) scale(1 -1)">
+        {{ range $n := seq 0 20 }}
+        <path d="M-40 {{ add 24 (mul $n 6) }} C60 {{ add 16 (mul $n 7) }} 75 {{ add 166 (mul $n 3) }} 228 {{ add 154 (mul $n 4) }} S366 {{ add 18 (mul $n 6) }} 435 {{ add 65 (mul $n 6) }}"/>
+        {{ end }}
+    </g>
+</svg>

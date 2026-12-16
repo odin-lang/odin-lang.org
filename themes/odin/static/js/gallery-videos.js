@@ -43,6 +43,8 @@ export function setupGalleryVideos(onRenderPressure) {
     }
 
     function stop(video, immediately) {
+        clearTimeout(video.exitTimer);
+        video.exitTimer = null;
         active.delete(video);
         video.pause();
         if (immediately) return release(video);
@@ -103,7 +105,9 @@ export function setupGalleryVideos(onRenderPressure) {
         const wanted = new Set(candidates.slice(0, limit));
         if (blocked || document.hidden || compact) retained.forEach(release);
         for (const video of active) {
-            if (!wanted.has(video)) stop(video, blocked || document.hidden || compact || video.readyState < 3);
+            if (wanted.has(video)) continue;
+            if (video.exitTimer && !blocked && !paused && !document.hidden && !compact && limit === Infinity) continue;
+            stop(video, blocked || document.hidden || compact || video.readyState < 3);
         }
         for (const video of wanted) start(video);
 
@@ -228,11 +232,23 @@ export function setupGalleryVideos(onRenderPressure) {
     }
 
     const observer = new IntersectionObserver(entries => {
-        for (const { target, intersectionRatio } of entries) {
+        for (const { target, intersectionRatio, boundingClientRect } of entries) {
+            clearTimeout(target.exitTimer);
+            target.exitTimer = null;
             if (intersectionRatio > 0) visible.set(target, intersectionRatio);
             else {
                 target.stalled = false;
                 visible.delete(target);
+                // A quick scroll back would restart a whole row of decoders at once.
+                // Only bridge vertical exits of buffered marquee clips on fast devices.
+                if (boundingClientRect.bottom <= 0 && active.has(target) && target.readyState === 4 &&
+                    !compact && limit === Infinity && navigator.hardwareConcurrency >= 8 &&
+                    navigator.deviceMemory >= 8 && target.closest(".home-showcase-marquee-row")) {
+                    target.exitTimer = setTimeout(() => {
+                        target.exitTimer = null;
+                        rank();
+                    }, 2200);
+                }
             }
         }
         rank();

@@ -45,8 +45,11 @@ function simulate(t, { type = "4g", cores = 8, memory = 8, saveData = false, red
         });
     }
     const renderPressure = [];
-    setupGalleryVideos(busy => renderPressure.push(busy));
+    const pause = setupGalleryVideos(busy => renderPressure.push(busy));
     const refresh = () => notify(videos.map(target => ({ target, intersectionRatio: 1 })));
+    const exit = (bottom = 0) => notify(videos.map(target => ({
+        target, intersectionRatio: 0, boundingClientRect: { bottom }
+    })));
     refresh();
     const sources = () => videos.map(v => v.src).filter(Boolean);
     function advance(ms, { interval = 16, stalled = false, drop = false } = {}) {
@@ -67,8 +70,55 @@ function simulate(t, { type = "4g", cores = 8, memory = 8, saveData = false, red
         connection.dispatchEvent(new Event("change"));
         return sources();
     }
-    return { videos, sources, advance, change, refresh, renderPressure };
+    return { videos, sources, advance, change, refresh, exit, pause, renderPressure };
 }
+
+test("a quick return to the marquee avoids restarting buffered decoders", t => {
+    t.mock.timers.enable({ apis: ["setTimeout"] });
+    const env = simulate(t);
+    env.exit();
+    t.mock.timers.tick(1000);
+    env.refresh();
+    t.mock.timers.tick(1500);
+    assert.ok(env.videos.every(v => !v.paused && v.starts === 1));
+    env.exit();
+    t.mock.timers.tick(2200);
+    assert.ok(env.videos.every(v => v.paused));
+    t.mock.timers.tick(3500);
+    assert.deepEqual(env.sources(), []);
+});
+
+test("horizontal exits, unbuffered clips and gallery pages pause immediately", t => {
+    t.mock.timers.enable({ apis: ["setTimeout"] });
+    const env = simulate(t);
+    env.exit(400);
+    assert.ok(env.videos.every(v => v.paused));
+    env.refresh();
+    env.videos[0].readyState = 3;
+    env.videos[1].closest = () => null;
+    env.exit();
+    assert.deepEqual(env.videos.map(v => v.paused), [true, true, false, false]);
+    env.pause(true);
+    assert.ok(env.videos.every(v => v.paused));
+    env.pause(false);
+    assert.ok(env.videos.every(v => v.paused));
+});
+
+test("a slower connection immediately cancels the grace period", t => {
+    const env = simulate(t);
+    env.exit();
+    assert.deepEqual(env.change({ effectiveType: "3g" }), []);
+    env.refresh();
+    assert.deepEqual(env.sources(), ["256"]);
+    env.exit();
+    assert.deepEqual(env.sources(), []);
+});
+
+test("limited hardware releases offscreen clips immediately", t => {
+    const env = simulate(t, { cores: 2, memory: 2 });
+    env.exit();
+    assert.deepEqual(env.sources(), []);
+});
 
 test("2G and Data Saver prevent requests and stop existing streams", t => {
     const env = simulate(t, { type: "slow-2g" });

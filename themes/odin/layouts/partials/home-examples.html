@@ -1,0 +1,40 @@
+{{ $examples := slice
+    (dict "name" "Hellope" "file" "hellope.odin" "source" "hellope")
+    (dict "name" "Array Programming" "file" "arrays.odin" "source" "array-programming")
+    (dict "name" "Defer" "file" "defer.odin" "source" "defer")
+    (dict "name" "Bit Sets" "file" "bit_set.odin" "source" "bit_set")
+    (dict "name" "Enumerated Arrays" "file" "enumerated_arrays.odin" "source" "enumerated_arrays")
+    (dict "name" "Using" "file" "using.odin" "source" "using")
+    (dict "name" "Slices" "file" "slices.odin" "source" "slices")
+    (dict "name" "Labelled Control Flow" "file" "labelled_control_flow.odin" "source" "label_control_flow")
+    (dict "name" "Multiple Return Values" "file" "multiple_return_values.odin" "source" "multiple_return_values")
+    (dict "name" "SIMD" "file" "simd.odin" "source" "simd")
+    (dict "name" "Inline Assembly" "file" "asm.odin" "source" "asm")
+}}
+<div class="code-example" id="home-code-example">
+    <div class="code-tabs" role="tablist" aria-label="Odin code examples">
+        {{ range $index, $example := $examples }}
+        <button type="button" class="code-tab{{ if not $index }} is-active{{ end }}" role="tab"
+            id="tab-{{ $index }}" aria-selected="{{ eq $index 0 }}" aria-controls="pane-{{ $index }}"
+            data-file="{{ $example.file }}">{{ $example.name }}</button>
+        {{ end }}
+    </div>
+
+    <div class="code-window">
+        <div class="code-window-bar">
+            <span class="code-window-file" id="code-window-file">{{ (index $examples 0).file }}</span>
+            <span id="example-count"></span>
+            <button class="code-copy" type="button" id="code-copy-btn" aria-label="Copy code to clipboard">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="9" y="9" width="13" height="13" rx="2" ry="2"></rect><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"></path></svg>
+                <span class="code-copy-label">Copy</span>
+            </button>
+        </div>
+        <div class="code-window-body">
+            {{ range $index, $example := $examples }}
+            <div class="code-pane{{ if not $index }} is-active{{ end }}" id="pane-{{ $index }}" role="tabpanel" aria-labelledby="tab-{{ $index }}">
+                <pre><code class="language-odin home-code-example">{{ partial (printf "odin-examples/%s" $example.source) }}</code></pre>
+            </div>
+            {{ end }}
+        </div>
+    </div>
+</div>

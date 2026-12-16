@@ -31,6 +31,7 @@
 
 <a
     class="showcase-spotlight-card{{ if $project.Params.showcase_media_fit }} showcase-spotlight-card--{{ $project.Params.showcase_media_fit }}{{ end }}{{ if $isMarquee }} showcase-marquee-card{{ end }}"
+    {{ if .duplicate }}tabindex="-1"{{ end }}
     href="{{ $href }}"
     target="_blank"
     rel="noopener noreferrer"
@@ -41,30 +42,35 @@
             class="gallery-video-poster"
             src="{{ $preview }}"
             alt="Preview of {{ $project.Title }}"
-            loading="{{ if $isMarquee }}eager{{ else }}lazy{{ end }}"
+            loading="lazy"
             decoding="async"
         >
         <video
             loop
             muted
             playsinline
-            preload="{{ if $isMarquee }}auto{{ else }}metadata{{ end }}"
-            poster="{{ $preview }}"
+            {{ if $isMarquee }}
+            preload="none"
+            {{ $name := printf "%s.mp4" (strings.TrimSuffix (path.Ext $video) (path.Base $video)) }}
+            {{ range slice 384 256 }}
+                {{ $path := printf "/images/marquee/%d/%s" . $name }}
+                {{ if fileExists (printf "static%s" $path) }}data-src-{{ . }}="{{ $path }}"{{ end }}
+            {{ end }}
+            data-original="{{ $video }}"
+            {{ else }}
+            preload="metadata" poster="{{ $preview }}"
+            {{ end }}
             controlslist="nofullscreen nodownload noremoteplayback"
             disablepictureinpicture
             data-gallery-video
-            {{- if $isMarquee }} data-gallery-lazy="true"{{ end }}
         >
-            <source
-                {{- if $isMarquee }} data-src="{{ $video }}"{{ else }} src="{{ $video }}"{{ end }}
-                type="{{ $videoType }}"
-            >
+            {{ if not $isMarquee }}<source src="{{ $video }}" type="{{ $videoType }}">{{ end }}
         </video>
         {{- else if $preview -}}
         <img
             src="{{ $preview }}"
             alt="Preview of {{ $project.Title }}"
-            loading="{{ if $isMarquee }}eager{{ else }}lazy{{ end }}"
+            loading="lazy"
         >
         {{- else -}}
         <div class="games-card-fallback" aria-hidden="true"><span>{{ $project.Title }}</span></div>

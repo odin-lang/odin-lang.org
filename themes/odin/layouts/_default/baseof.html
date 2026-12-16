@@ -2,7 +2,7 @@
 <html lang="en">
     {{- partial "head.html" . -}}
 
-    <body data-bs-spy="scroll" data-bs-target="#TOC" data-bs-offset="0" tabindex="0">
+    <body{{ if not .IsHome }} data-bs-spy="scroll" data-bs-target="#TOC" data-bs-offset="0"{{ end }} tabindex="0">
         <!-- Light and dark mode, shared with pkg.odin-lang.org. First in the <body> and not deferred,
              so the page is drawn in the right mode from the start -->
         <script src="/js/theme.js"></script>

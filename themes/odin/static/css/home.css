@@ -321,6 +321,8 @@ body.dark-mode {
 
 
 @media (max-width: 991.98px) {
+    /* Keep keyboard focus and the examples jump target below the sticky menu. */
+    html { scroll-padding-top: 72px; }
     .home-intro { grid-template-columns: 1fr; padding-top: 60px; }
     .home-waves { height: 330px; }
     #home-hero-header, #example, #users { grid-column: 1; }

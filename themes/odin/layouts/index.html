@@ -15,7 +15,7 @@
                 <a class="btn btn-outline-light" href="/docs/overview/">Overview →</a>
             </div>
         </section>
-        <section id="example" aria-label="Code examples">
+        <section id="example" aria-label="Code examples" tabindex="-1">
             {{ partial "home-examples.html" . }}
             <div class="home-links">
                 <a href="/docs/">Read the Docs</a>
@@ -47,6 +47,7 @@
                     <span>Pause</span>
                 </button>
             </div>
+            <a class="skip-link d-lg-none" href="#example">Skip to code examples</a>
             <div class="home-showcase-marquee">
                 {{ partial "showcase-marquee-row.html" (dict "projects" $showcaseProjects "direction" "forwards" "label" "Software") }}
                 {{ partial "showcase-marquee-row.html" (dict "projects" $steamGames "direction" "reverse" "label" "Steam games") }}

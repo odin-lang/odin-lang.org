@@ -14,7 +14,7 @@ showcase_hero_description: ChiAha™ Digital Twin Toolkit is written in Odin and
 showcase_kind: Tools
 showcase_model: Commercial
 showcase_platforms: web
-showcase_preview: /chiaha/flow.png
+showcase_preview: /images/showcase/chiaha-preview.webp
 showcase_preview_type: image
 showcase_video: /images/showcase/chiaha-preview.mp4
 showcase_logo: false

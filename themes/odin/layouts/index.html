@@ -66,28 +66,53 @@
     </section>
 
     <section class="section-style-3" id="principles">
-        <div class="container py-5">
+        <svg class="home-divider" aria-hidden="true" preserveAspectRatio="none" viewBox="0 0 1440 145" fill="none">
+            <path fill="var(--wave-light)" d="M-2 39 Q360 118 770 52 T1442 58V160H-2Z"/>
+            <path fill="var(--wave-dark)" d="M-2 58 Q370 -42 770 68 T1442 55V160H-2Z"/>
+            <path fill="var(--home-panel)" d="M-2 71 C465 182 968 -19 1442 82V160H-2Z"/>
+        </svg>
+        <div class="container home-section">
             <h2 class="mb-4">The Odin Principles</h2>
             <div class="row g-4 g-xl-5">
                 <div class="col-lg">
+                    <svg class="principle-art" aria-hidden="true" viewBox="0 0 120 76" fill="none">
+                        <text x="3" y="50" font-family="Consolas,monospace" font-weight="600" font-size="27" fill="currentColor" stroke="none">x<tspan x="33" fill="var(--home-accent)">:=</tspan><tspan x="78">42</tspan></text>
+                    </svg>
                     <h3>Simplicity</h3>
                     <p>
                         Odin has been designed for readability, scalability, and orthogonality of concepts. Simplicity is complicated to get right, clear is better than clever.
                     </p>
                 </div>
                 <div class="col-lg">
+                    <svg class="principle-art" aria-hidden="true" viewBox="0 0 120 76" fill="none">
+                        <path d="M18 61A39 39 0 0 1 96 61M19 61H25M89 61H96M57 22V29M29 34L34 39M85 34L80 39"/>
+                        <path stroke="var(--home-accent)" stroke-width="4" d="M57 61 78 40"/>
+                        <circle fill="var(--home-accent)" stroke="none" cx="57" cy="61" r="5"/>
+                    </svg>
                     <h3>High Performance</h3>
                     <p>
                         Odin allows for the highest performance through low-level control over the memory layout, <a href="/docs/overview/#implicit-context-system">memory management</a> and custom <a href="/docs/overview/#allocators">allocators</a> and so much more.
                     </p>
                 </div>
                 <div class="col-lg">
+                    <svg aria-hidden="true" class="principle-art" viewBox="0 0 120 76" fill="none">
+                        <rect x="26" y="13" width="50" height="50" rx="6"/>
+                        <rect x="38" y="25" width="26" height="26" rx="2" stroke="var(--home-accent)"/>
+                        <path d="M36 5v8M36 63v8M18 23h8M76 23h8"/>
+                        <path d="M46 5v8M46 63v8M18 33h8M76 33h8"/>
+                        <path d="M56 5v8M56 63v8M18 43h8M76 43h8"/>
+                        <path d="M66 5v8M66 63v8M18 53h8M76 53h8"/>
+                    </svg>
                     <h3>For Modern Systems</h3>
                     <p>
                         Odin is designed from the bottom up for the modern computer, with built-in support for <a href="/docs/overview/#soa-data-types">SOA data types</a>, <a href="/docs/overview/#fixed-arrays">array programming</a>, and other features.
                     </p>
                 </div>
                 <div class="col-lg">
+                    <svg aria-hidden="true" class="principle-art" viewBox="0 0 120 76" fill="none">
+                        <path stroke="var(--home-accent)" d="M37 23L95 6 75 50 59 35 95 6 52 30 37 23M52 30L52 47 59 35"/>
+                        <path stroke-dasharray="4 6" d="M4 54C8 80 46 65 33 50S4 78 48 54"/>
+                    </svg>
                     <h3>Joy of Programming</h3>
                     <p>
                         We got into programming because we love to solve problems. Why shouldn't our tools bring us joy whilst doing it? Enjoy programming again, with Odin!
@@ -103,7 +128,17 @@
     </section>
 
     <section class="section-style-2" id="batteries-included">
-        <div class="container py-5">
+        <svg class="home-divider" viewBox="0 0 1440 145" aria-hidden="true" preserveAspectRatio="none">
+            <path fill="var(--home-panel)" d="M-2 91 C313 8 522 161 987 105 Q1290 62 1442 80V-5H-2Z"/>
+            <clipPath id="home-lip">
+                <path d="M-2 91 C313 8 522 161 987 105 Q1290 62 1442 80V-5H-2Z"/>
+            </clipPath>
+            <g clip-path="url(#home-lip)">
+                <path fill="var(--wave-light)" d="M-2 63 C280 -65 562 137 945 89 S1270 96 1442 49V160H-2Z"/>
+                <path fill="var(--wave-dark)" d="M-2 35 C202 106 414 121 716 64 S1200 3 1442 63V160H-2Z"/>
+            </g>
+        </svg>
+        <div class="container home-section">
             <div class="row g-4 g-xl-5">
                 <div class="col-lg">
                     <h2 class="mb-4">Batteries Included</h2>
@@ -136,13 +171,13 @@
                     </div>
                 </div>
                 <div class="col-lg align-self-center" id="vendor-packages">
-                    <a href="https://pkg.odin-lang.org/vendor/sdl2" rel="noopener" target="_blank"><img loading="lazy" decoding="async" src="/vendor/companies/Simple_DirectMedia_Layer_Logo.svg" alt="Simple DirectMedia Layer" /></a>
+                    <a href="https://pkg.odin-lang.org/vendor/sdl2" rel="noopener" target="_blank"><img loading="lazy" decoding="async" class="vendor-mono" src="/vendor/companies/Simple_DirectMedia_Layer_Logo.svg" alt="Simple DirectMedia Layer" /></a>
                     <a class="small-logo" href="https://pkg.odin-lang.org/vendor/raylib" rel="noopener" target="_blank"><img loading="lazy" decoding="async" src="/vendor/companies/raylib_64x64.png" alt="raylib" /></a>
-                    <a href="https://pkg.odin-lang.org/vendor/OpenGL" rel="noopener" target="_blank"><img loading="lazy" decoding="async" src="/vendor/companies/OpenGL_logo.svg" alt="OpenGL" /></a>
-                    <a href="https://github.com/odin-lang/Odin/tree/master/vendor/wasm/WebGL" rel="noopener" target="_blank"><img loading="lazy" decoding="async" src="/vendor/companies/WebGL_Logo.svg" alt="WebGL" /></a>
-                    <a href="https://pkg.odin-lang.org/vendor/vulkan" rel="noopener" target="_blank"><img loading="lazy" decoding="async" src="/vendor/companies/Vulkan_logo.svg" alt="Vulkan" /></a>
+                    <a href="https://pkg.odin-lang.org/vendor/OpenGL" rel="noopener" target="_blank"><img loading="lazy" decoding="async" class="vendor-opengl" src="/vendor/companies/OpenGL_logo.svg" alt="OpenGL" /></a>
+                    <a href="https://github.com/odin-lang/Odin/tree/master/vendor/wasm/WebGL" rel="noopener" target="_blank"><img loading="lazy" decoding="async" class="vendor-red" src="/vendor/companies/WebGL_Logo.svg" alt="WebGL" /></a>
+                    <a href="https://pkg.odin-lang.org/vendor/vulkan" rel="noopener" target="_blank"><img loading="lazy" decoding="async" class="vendor-red" src="/vendor/companies/Vulkan_logo.svg" alt="Vulkan" /></a>
                     <a class="small-logo" href="https://pkg.odin-lang.org/vendor/darwin/Metal" rel="noopener" target="_blank"><img loading="lazy" decoding="async" src="/vendor/companies/Metal_2_Logo.png" alt="Metal" /></a>
-                    <a href="https://github.com/odin-lang/Odin/tree/master/vendor/directx" rel="noopener" target="_blank"><img loading="lazy" decoding="async" src="/vendor/companies/DirectX_logo.svg" alt="DirectX" /></a>
+                    <a href="https://github.com/odin-lang/Odin/tree/master/vendor/directx" rel="noopener" target="_blank"><img loading="lazy" decoding="async" class="vendor-mono" src="/vendor/companies/DirectX_logo.svg" alt="DirectX" /></a>
                     <a class="small-logo" href="https://pkg.odin-lang.org/vendor/wgpu"                           rel="noopener" target="_blank">
                         <svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" viewBox="0 0 61.657897 79.084803"  height="64px" aria-label="wgpu">
                             <linearGradient id="wgpu-logo-gradient-a" gradientUnits="userSpaceOnUse" x1="67.733323" x2="67.733323" y1="31.883125" y2="50.933122">
@@ -177,23 +212,27 @@
                             </g>
                         </svg>
                     </a>
-                    <a class="small-logo" href="https://pkg.odin-lang.org/vendor/box3d" rel="noopener" target="_blank"><img loading="lazy" decoding="async" src="/vendor/companies/box2d.svg" alt="Box3D" /></a>
+                    <a class="small-logo" href="https://pkg.odin-lang.org/vendor/box3d" rel="noopener" target="_blank"><img loading="lazy" decoding="async" class="vendor-box" src="/vendor/companies/box2d.svg" alt="Box3D" /></a>
                     <a href="https://pkg.odin-lang.org/vendor/microui" rel="noopener" target="_blank"><img loading="lazy" decoding="async" src="/vendor/companies/microui_logo.png" alt="microui" /></a>
-                    <a class="wide-logo" href="https://pkg.odin-lang.org/vendor/miniaudio" rel="noopener" target="_blank"><img loading="lazy" decoding="async" src="/vendor/companies/miniaudio_logo.png" alt="miniaudio" /></a>
-                    <a class="wide-logo" href="https://pkg.odin-lang.org/vendor/curl" rel="noopener" target="_blank"><img loading="lazy" decoding="async" src="/vendor/companies/curl-logo.svg" alt="curl" /></a>
-                    <a class="small-logo" href="https://pkg.odin-lang.org/vendor/lua" rel="noopener" target="_blank"><img loading="lazy" decoding="async" src="/vendor/companies/lua_logo.png" alt="lua" /></a>
-                    <a class="small-logo" href="https://pkg.odin-lang.org/vendor/ggpo" rel="noopener" target="_blank"><img loading="lazy" decoding="async" src="/vendor/companies/ggpo_logo.png" alt="ggpo" /></a>
-                    <a class="markdown-logo" href="https://pkg.odin-lang.org/vendor/commonmark" rel="noopener" target="_blank"><img loading="lazy" decoding="async" src="/vendor/companies/markdown-mark.png" alt="commonmark" /></a>
+                    <a class="wide-logo" href="https://pkg.odin-lang.org/vendor/miniaudio" rel="noopener" target="_blank"><img loading="lazy" decoding="async" class="vendor-audio" src="/vendor/companies/miniaudio_logo.png" alt="miniaudio" /></a>
+                    <a class="wide-logo" href="https://pkg.odin-lang.org/vendor/curl" rel="noopener" target="_blank"><img loading="lazy" decoding="async" class="vendor-mono" src="/vendor/companies/curl-logo.svg" alt="curl" /></a>
+                    <a class="small-logo" href="https://pkg.odin-lang.org/vendor/lua" rel="noopener" target="_blank"><img loading="lazy" decoding="async" class="vendor-lua" src="/vendor/companies/lua_logo.png" alt="lua" /></a>
+                    <a class="small-logo" href="https://pkg.odin-lang.org/vendor/ggpo" rel="noopener" target="_blank"><img loading="lazy" decoding="async" class="vendor-ggpo" src="/vendor/companies/ggpo_logo.png" alt="ggpo" /></a>
+                    <a class="markdown-logo" href="https://pkg.odin-lang.org/vendor/commonmark" rel="noopener" target="_blank"><img loading="lazy" decoding="async" class="vendor-mono" src="/vendor/companies/markdown-mark.png" alt="commonmark" /></a>
 
                     <p class="text-center">All product names, logos, and brands are property of their respective owners.</p>
                 </div>
             </div>
         </div>
+        <svg class="home-divider" aria-hidden="true" preserveAspectRatio="none" viewBox="0 0 1440 145" fill="none">
+            <path fill="var(--wave-light)" d="M-2 64 C247 158 550 8 788 45 S1190 135 1442 20V160H-2Z"/>
+            <path fill="var(--wave-dark)" d="M-2 69 C391 -72 723 161 1061 88 Q1267 35 1442 59V160H-2Z"/>
+            <path fill="var(--home-panel)" d="M-2 107 C326 4 716 152 1128 108 Q1341 92 1442 44V160H-2Z"/>
+        </svg>
     </section>
 
-
     <section class="section-style-3" id="community">
-        <div class="container py-5">
+        <div class="container home-section">
             <h2 class="mb-4">The Odin Community</h2>
             <div class="row g-4 g-xl-5">
                 <div class="col-lg">

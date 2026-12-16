@@ -102,11 +102,21 @@
 #example .code-copy { margin: 0; }
 #example-count { margin-left: auto; color: #becee1; font-size: 13px; }
 #example .home-code-example {
-    height: 248px;
+    /* Keep the hero still when switching tabs. Longer examples scroll inside. */
+    box-sizing: content-box;
+    height: 16lh;
+    max-height: none;
+    white-space: pre-wrap;
+    overflow-wrap: anywhere;
     padding: 15px 18px;
     font: 15px/1.42 Consolas, monospace;
     tab-size: 3;
     scrollbar-color: #607388 transparent;
+}
+
+/* Allow for wrapping on phones and in the narrow two-column layout. */
+@media (max-width: 599px), (min-width: 992px) and (max-width: 1199px) {
+    #example .home-code-example { height: 17lh; }
 }
 
 #users { grid-column: 1 / -1; min-width: 0; position: relative; padding: 60px 0 34px; }
@@ -370,7 +380,7 @@ body.dark-mode {
     #home-hero-header .btn { padding: 11px 12px; font-size: 14px; }
     #example .code-tab { font-size: 12px; padding: 5px 7px; }
     #example .home-links, #users .home-links { gap: 10px; font-size: 12px; }
-    #example .home-code-example { white-space: pre-wrap; overflow-wrap: anywhere; padding: 13px; font-size: 13px; }
+    #example .home-code-example { padding: 13px; font-size: 13px; }
     #example .code-window-bar { gap: 6px; padding-inline: 8px; }
     #example .code-window-file { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
     #example-count { white-space: nowrap; }
@@ -388,6 +398,7 @@ body.dark-mode {
     #vendor-packages a { height: 39px; }
 }
 @media (max-width: 360px) {
+    #example .home-code-example { height: 18lh; }
     #users .home-links { font-size: 11px; gap: 5px; }
     #made-with-odin { font-size: 16px; }
     #users .showcase-marquee-card { width: 90vw; height: 315px; }

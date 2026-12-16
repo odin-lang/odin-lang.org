@@ -1,25 +1,4 @@
-<script>
-    // Full-size previews on the Showcase and Games pages.
-    (() => {
-        const videos = document.querySelectorAll("[data-gallery-video]");
-        const visible = new Set();
-        function sync(video) {
-            if (document.hidden || !visible.has(video)) video.pause();
-            else video.play().catch(() => {});
-        }
-        const observer = new IntersectionObserver(entries => {
-            for (const entry of entries) {
-                if (entry.isIntersecting) visible.add(entry.target);
-                else visible.delete(entry.target);
-                sync(entry.target);
-            }
-        }, { rootMargin: "100px" });
-        for (const video of videos) {
-            const media = video.parentElement;
-            video.addEventListener("playing", () => media.classList.add("is-video-ready"));
-            video.addEventListener("error", () => media.classList.remove("is-video-ready"));
-            observer.observe(video);
-        }
-        document.addEventListener("visibilitychange", () => visible.forEach(sync));
-    })();
+<script type="module">
+    import { setupGalleryVideos } from "/js/gallery-videos.js";
+    setupGalleryVideos();
 </script>

@@ -30,9 +30,8 @@
                 <a class="games-card" href="{{ $game.Params.redirect }}" target="_blank" rel="noopener noreferrer">
                     <div class="games-card-media">
                         {{ with $game.Params.game_video }}
-                        <video autoplay loop muted playsinline preload="metadata" poster="{{ $game.Params.game_preview }}">
-                            <source src="{{ . }}" type="{{ with $game.Params.game_video_type }}{{ . }}{{ else }}video/mp4{{ end }}">
-                        </video>
+                        <video loop muted playsinline preload="none" poster="{{ $game.Params.game_preview }}"
+                            data-gallery-video data-original="{{ . }}"></video>
                         {{ else with $game.Params.game_preview }}
                         <img src="{{ . }}" alt="Preview of {{ $game.Title }}" loading="lazy">
                         {{ else }}

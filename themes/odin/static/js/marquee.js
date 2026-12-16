@@ -1,129 +1,24 @@
+import { setupGalleryVideos } from "./gallery-videos.js";
+
 (() => {
     const toggle = document.getElementById("motion-toggle");
     const reduced = matchMedia("(prefers-reduced-motion: reduce)");
-    const saveData = matchMedia("(prefers-reduced-data: reduce)");
-    let paused = reduced.matches;
-    const visible = new Map();
-    const playing = new Set();
+    const setVideoPause = setupGalleryVideos();
     const lanes = [];
-    let level = 0;
-
-    // Retain a paused frame briefly in case the user reverses a drag.
-    function stop(video) {
-        playing.delete(video);
-        video.pause();
-        video.release = setTimeout(() => {
-            video.parentElement.classList.remove("is-video-ready");
-            video.removeAttribute("src");
-            video.load();
-        }, 3500);
-    }
-
-    function start(video, width) {
-        const url = video.getAttribute("data-src-" + width) || video.dataset.original;
-        if (playing.has(video) && video.getAttribute("src") === url) return;
-        clearTimeout(video.release);
-        playing.add(video);
-        if (video.getAttribute("src") !== url) {
-            const time = video.currentTime;
-            video.src = url;
-            if (time) video.currentTime = time;
-            video.sample = null;
-        }
-        video.play().catch(error => {
-            if (error.name !== "AbortError") video.parentElement.classList.remove("is-video-ready");
-        });
-    }
-
-    // Start with every visible clip. Reduce resolution before dropping edge clips.
-    function rank() {
-        const candidates = paused || document.hidden ? [] : [...visible.keys()];
-        candidates.sort((a, b) => b.priority - a.priority || visible.get(b) - visible.get(a));
-        const budget = Math.max(1, candidates.length - Math.max(0, level - 1));
-        const wanted = new Set(candidates.slice(0, budget));
-        for (const video of playing) if (!wanted.has(video)) stop(video);
-        const width = level || saveData.matches || navigator.connection?.saveData ? 256 : 384;
-        for (const video of wanted) start(video, width);
-    }
-
-    const observer = new IntersectionObserver(entries => {
-        for (const {target, intersectionRatio} of entries) {
-            if (intersectionRatio > 0) visible.set(target, intersectionRatio);
-            else visible.delete(target);
-        }
-        rank();
-    }, {threshold: [0, .01, .25, .5, .75, 1]});
-
-    function watch(video, card) {
-        video.priority = false;
-        function prioritize() {
-            video.priority = card.matches(":hover, :focus, .expanded");
-            rank();
-        }
-        for (const event of ["pointerenter", "pointerleave", "focus", "blur"]) {
-            card.addEventListener(event, prioritize);
-        }
-        video.addEventListener("playing", () => video.parentElement.classList.add("is-video-ready"));
-        video.addEventListener("error", () => {
-            video.parentElement.classList.remove("is-video-ready");
-            // Allow new or unavailable derivatives to fall back to the source clip.
-            if (video.hasAttribute("src") && video.getAttribute("src") !== video.dataset.original && playing.has(video)) {
-                video.removeAttribute("data-src-384");
-                video.removeAttribute("data-src-256");
-                start(video, 384);
-            }
-        });
-        observer.observe(video);
-    }
-
-    let frames = 0, slow = 0, since = 0, pressure = 0, stable = 0;
-    function sample(now, elapsed) {
-        if (!since) since = now;
-        frames++;
-        if (elapsed > 40) slow++;
-        if (now - since < 2000) return;
-        let total = 0, dropped = 0;
-        for (const video of playing) {
-            const quality = video.getVideoPlaybackQuality?.();
-            const old = video.sample;
-            if (quality && old && quality.totalVideoFrames >= old.totalVideoFrames) {
-                total += quality.totalVideoFrames - old.totalVideoFrames;
-                dropped += quality.droppedVideoFrames - old.droppedVideoFrames;
-            }
-            video.sample = quality;
-        }
-        // Require two bad windows to demote and five good ones to recover.
-        const bad = slow > frames * .18 || (total > 30 && dropped > total * .08);
-        const good = slow < frames * .05 && (total < 30 || dropped < total * .025);
-        pressure = bad ? pressure + 1 : 0;
-        stable = good ? stable + 1 : 0;
-        if (pressure >= 2 && visible.size && level < visible.size) {
-            level++;
-            pressure = 0;
-            rank();
-        } else if (stable >= 5 && level) {
-            level--;
-            stable = 0;
-            rank();
-        }
-        frames = slow = 0;
-        since = now;
-    }
+    let paused = reduced.matches;
 
     let request = 0, previous = 0;
     function frame(now) {
         const elapsed = previous ? now - previous : 0;
         previous = now;
-        sample(now, elapsed);
         for (const lane of lanes) if (lane.visible) lane.advance(Math.min(elapsed, 60));
         request = requestAnimationFrame(frame);
     }
 
     function update() {
-        rank();
         if (paused || document.hidden || !lanes.some(lane => lane.visible)) {
             cancelAnimationFrame(request);
-            request = previous = since = frames = slow = pressure = stable = 0;
+            request = previous = 0;
         } else if (!request) {
             request = requestAnimationFrame(frame);
         }
@@ -177,8 +72,6 @@
             edge.onpointerleave = () => steering = 0;
         }
         for (const card of row.querySelectorAll("a")) {
-            const video = card.querySelector("video");
-            if (video) watch(video, card);
             card.addEventListener("pointerenter", event => {
                 const margin = innerWidth * .05;
                 if (event.pointerType === "mouse" && down == null &&
@@ -251,6 +144,7 @@
 
     function setPaused(value) {
         paused = value;
+        setVideoPause(value);
         document.querySelector(".home-intro").classList.toggle("paused", paused);
         toggle.querySelector("path").setAttribute("d", paused ? "M3 1L15 8 3 15Z" : "M3 2h3v12H3zm7 0h3v12h-3z");
         toggle.querySelector("span").textContent = paused ? "Resume" : "Pause";
@@ -260,7 +154,6 @@
     document.querySelectorAll(".home-showcase-marquee-row").forEach(setup);
     document.addEventListener("visibilitychange", update);
     reduced.addEventListener("change", () => setPaused(reduced.matches));
-    saveData.addEventListener("change", rank);
     toggle.hidden = false;
     toggle.onclick = () => setPaused(!paused);
     setPaused(paused);

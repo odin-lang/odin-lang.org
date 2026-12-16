@@ -11,8 +11,14 @@ Once installed, simply run `hugo serve`, which will launch the site at localhost
 ## Homepage video previews
 
 The homepage uses silent, centre-cropped previews of the videos referenced by
-`showcase_video` and `game_video`. The Showcase and Games pages use the originals.
-Hugo uses the original on the homepage too if a preview is missing.
+`showcase_video` and `game_video`. Showcase and Games normally use the originals.
+All three pages can switch to the smaller previews when playback is struggling.
+If a preview is missing, the original is available as a fallback.
+
+When the browser reports 2G, Data Saver or reduced data, only posters load.
+On slower or unknown devices, the player starts with fewer videos and adds
+more as long as playback is smooth. To run the playback simulations with
+Node.js 22.7 or newer, use `node --test tests/gallery-videos.test.mjs`.
 
 When adding or replacing a clip, run these commands from the repository root
 with FFmpeg, substituting the source path and keeping its filename stem unique.

@@ -1,0 +1,308 @@
+// The marquee and both galleries share one playback budget per page.
+// No video URL is attached to a media element until it wins a slot.
+export function setupGalleryVideos(onRenderPressure) {
+    const connection = navigator.connection || navigator.mozConnection || navigator.webkitConnection;
+    const reducedData = matchMedia("(prefers-reduced-data: reduce)");
+    const reducedMotion = matchMedia("(prefers-reduced-motion: reduce)");
+    const visible = new Map();
+    const active = new Set();
+    const retained = new Set();
+    // The marquee contains two copies of each clip. Remember costly upgrades across both.
+    const retryQuality = new Map();
+    let paused = reducedMotion.matches;
+    let blocked, compact, limit, initialLimit;
+    let request = 0, previous = 0, since = 0, frames = 0, slow = 0;
+    let pressure = 0, stable = 0, retryAt = 0, upgradeAt = 0;
+    let smoothWindows = 0;
+
+    function configure() {
+        const type = connection?.effectiveType;
+        const postersOnly = navigator.onLine === false || reducedData.matches || connection?.saveData ||
+            type === "slow-2g" || type === "2g";
+
+        // These are starting points, not permanent caps. Some browsers omit the hints.
+        const capable = navigator.hardwareConcurrency >= 4 && navigator.deviceMemory >= 4 && type === "4g";
+        const startLimit = connectionIsSlow() ? 1 : capable ? Infinity : 2;
+        // Browsers also send change events for small RTT and bandwidth fluctuations.
+        if (blocked === postersOnly && initialLimit === startLimit) return;
+        blocked = postersOnly;
+        compact = startLimit !== Infinity;
+        if (compact) for (const video of active) video.compact = true;
+        initialLimit = limit = startLimit;
+        retryAt = 0;
+        resetWindow();
+        rank();
+    }
+
+    function release(video) {
+        clearTimeout(video.releaseTimer);
+        retained.delete(video);
+        video.parentElement.classList.remove("is-video-ready");
+        video.removeAttribute("src");
+        video.load();
+    }
+
+    function stop(video, immediately) {
+        clearTimeout(video.exitTimer);
+        video.exitTimer = null;
+        active.delete(video);
+        video.pause();
+        if (immediately) return release(video);
+        // Preserve the frame for short drags, but never retain a stalled download.
+        retained.add(video);
+        video.releaseTimer = setTimeout(() => release(video), 3500);
+    }
+
+    function source(video) {
+        const small = video.getAttribute("data-src-256");
+        if (video.compact && small) return small;
+        return video.getAttribute("data-src-384") || video.dataset.original;
+    }
+
+    function start(video) {
+        if (!active.has(video) && !retained.has(video)) {
+            video.compact = compact || retryQuality.get(video.dataset.original) > performance.now();
+        }
+        const url = source(video);
+        if (active.has(video) && video.getAttribute("src") === url) return;
+        clearTimeout(video.releaseTimer);
+        retained.delete(video);
+        active.add(video);
+        if (video.getAttribute("src") !== url) {
+            const time = video.currentTime;
+            video.parentElement.classList.remove("is-video-ready");
+            video.src = url;
+            if (time) video.currentTime = time;
+        }
+        video.progressAt = performance.now();
+        video.stalled = false;
+        video.struggling = false;
+        video.lastTime = video.currentTime;
+        video.bufferedLate = false;
+        video.waitingSince = undefined;
+        video.sample = null;
+        video.play().catch(error => {
+            if (error.name === "AbortError" || !active.has(video) || video.getAttribute("src") !== url) return;
+            // A rejected autoplay must not count as successful playback.
+            if (error.name === "NotAllowedError") {
+                stop(video, true);
+                video.denied = true;
+                rank();
+            }
+        });
+    }
+
+    function byPriority(a, b) {
+        return b.priority - a.priority || a.stalled - b.stalled || visible.get(b) - visible.get(a)
+            || active.has(b) - active.has(a);
+    }
+
+    function rank() {
+        const idle = blocked || paused || document.hidden || !visible.size;
+        const candidates = idle ? [] : [...visible.keys()].filter(video => !video.denied);
+        // A stalled clip should yield its slot before a healthy one.
+        candidates.sort(byPriority);
+        const wanted = new Set(candidates.slice(0, limit));
+        if (blocked || document.hidden || compact) retained.forEach(release);
+        for (const video of active) {
+            if (wanted.has(video)) continue;
+            if (video.exitTimer && !blocked && !paused && !document.hidden && !compact && limit === Infinity) continue;
+            stop(video, blocked || document.hidden || compact || video.readyState < 3);
+        }
+        for (const video of wanted) start(video);
+
+        if (!candidates.length) {
+            cancelAnimationFrame(request);
+            request = 0;
+            resetWindow();
+        } else if (!request) {
+            request = requestAnimationFrame(sample);
+        }
+    }
+
+    function resetWindow() {
+        previous = since = frames = slow = pressure = stable = 0;
+        for (const video of active) {
+            video.sample = null;
+            video.struggling = false;
+        }
+    }
+
+    // A smooth page can still have no usable video. Check media progress as
+    // well as decoder statistics, including browsers without frame counters.
+    function sample(now) {
+        request = requestAnimationFrame(sample);
+        if (!since) since = now;
+        if (previous && now - previous > 40) slow++;
+        previous = now;
+        frames++;
+        if (now - since < 2000) return;
+
+        const troubled = [];
+        const struggling = [];
+        let total = 0, dropped = 0, moving = 0;
+        for (const video of active) {
+            const quality = video.getVideoPlaybackQuality?.();
+            const old = video.sample;
+            let dropping = false;
+            if (quality && old && quality.totalVideoFrames >= old.totalVideoFrames) {
+                const count = quality.totalVideoFrames - old.totalVideoFrames;
+                const lost = quality.droppedVideoFrames - old.droppedVideoFrames;
+                total += count;
+                dropped += lost;
+                dropping = count >= 20 && lost > count * .08;
+            }
+            video.sample = quality;
+            if (!video.paused && video.readyState >= 3 && video.currentTime !== video.lastTime) {
+                video.progressAt = now;
+                moving++;
+                if (video.bufferedLate) troubled.push(video);
+            } else if (now - video.progressAt >= 2000) {
+                troubled.push(video);
+                video.parentElement.classList.remove("is-video-ready");
+            }
+            video.bufferedLate = false;
+            video.lastTime = video.currentTime;
+            const problem = dropping || troubled.includes(video);
+            if (problem && video.struggling) struggling.push(video);
+            video.struggling = problem;
+        }
+
+        const stalled = troubled.length;
+        const overloaded = slow > frames * .18 || (total >= 30 && dropped > total * .08);
+        const bad = overloaded || stalled > 0;
+        const good = slow < frames * .05 && (!total || dropped < total * .025);
+        // Back off decorative effects before cutting video quality. Network
+        // stalls alone don't indicate that rendering is expensive.
+        const frameMs = (now - since) / frames;
+        smoothWindows = good && frameMs < 22 ? smoothWindows + 1 : 0;
+        if (overloaded || frameMs > 25 || slow > frames * .05) onRenderPressure?.(true);
+        else if (smoothWindows === 3) onRenderPressure?.(false);
+        pressure = bad ? pressure + 1 : 0;
+        stable = good && moving && !stalled ? stable + 1 : 0;
+        frames = slow = 0;
+        since = now;
+
+        if (!limit) {
+            // Periodically try one small clip after overload, even without a network event.
+            if (now >= retryAt && good) {
+                limit = 1;
+                rank();
+            }
+        } else if (pressure >= 2 || struggling.length) {
+            // Only change the affected sources. For general page jank, start
+            // with the least visible half and protect the user's selection.
+            const affected = struggling.length ? struggling : [...active].sort(byPriority).reverse();
+            const large = affected.filter(v => !v.compact && v.hasAttribute("data-src-256"));
+            if (!struggling.length) large.length = Math.ceil(large.length / 2);
+            if (large.length) {
+                for (const video of large) {
+                    video.compact = true;
+                    retryQuality.set(video.dataset.original, now + 60000);
+                }
+            } else if (struggling.length && struggling.length < active.size) {
+                // Keep a slow download in place until we actually need its slot.
+                for (const video of struggling) video.stalled = true;
+                limit = active.size - struggling.length;
+            } else limit = Math.floor(active.size * .75);
+            if (!struggling.length || struggling.length === active.size || !large.length) compact = true;
+            upgradeAt = now + 10000;
+            if (!limit) retryAt = now + 12000;
+            resetWindow();
+            rank();
+        } else if (stable >= 2 && active.size >= limit && visible.size > limit) {
+            // Prefer another moving card over higher resolution.
+            limit++;
+            stable = 0;
+            rank();
+        } else if (stable >= 5 && now >= upgradeAt && !connectionIsSlow() && moving === active.size) {
+            // Upgrade one stream at a time, after filling available slots.
+            const next = [...active].sort(byPriority).find(v => v.compact &&
+                v.hasAttribute("data-src-256") && !(retryQuality.get(v.dataset.original) > now));
+            if (next) {
+                next.compact = false;
+                upgradeAt = now + 4000;
+                start(next);
+            } else if ([...active].every(v => !v.compact)) compact = false;
+        }
+    }
+
+    function connectionIsSlow() {
+        return connection?.effectiveType === "3g" || (connection?.downlink > 0 && connection.downlink < 1.5);
+    }
+
+    const observer = new IntersectionObserver(entries => {
+        for (const { target, intersectionRatio, boundingClientRect } of entries) {
+            clearTimeout(target.exitTimer);
+            target.exitTimer = null;
+            if (intersectionRatio > 0) visible.set(target, intersectionRatio);
+            else {
+                target.stalled = false;
+                visible.delete(target);
+                // A quick scroll back would restart a whole row of decoders at once.
+                // Only bridge vertical exits of buffered marquee clips on fast devices.
+                if (boundingClientRect.bottom <= 0 && active.has(target) && target.readyState === 4 &&
+                    !compact && limit === Infinity && navigator.hardwareConcurrency >= 8 &&
+                    navigator.deviceMemory >= 8 && target.closest(".home-showcase-marquee-row")) {
+                    target.exitTimer = setTimeout(() => {
+                        target.exitTimer = null;
+                        rank();
+                    }, 2200);
+                }
+            }
+        }
+        rank();
+    }, { threshold: [0, .01, .25, .5, .75, 1] });
+
+    for (const video of document.querySelectorAll("[data-gallery-video]")) {
+        const card = video.closest("a");
+        video.priority = false;
+        video.stalled = false;
+        function prioritize() {
+            video.priority = card.matches(":hover, :focus, .expanded");
+            rank();
+        }
+        for (const event of ["pointerenter", "pointerleave", "focus", "blur", "expandedchange"]) {
+            card.addEventListener(event, prioritize);
+        }
+        video.addEventListener("waiting", () => {
+            video.waitingSince = performance.now();
+        });
+        video.addEventListener("playing", () => {
+            if (!active.has(video)) return;
+            if (video.waitingSince !== undefined && performance.now() - video.waitingSince > 500) {
+                video.bufferedLate = true;
+            }
+            video.waitingSince = undefined;
+            video.parentElement.classList.add("is-video-ready");
+        });
+        video.addEventListener("error", () => {
+            if (!active.has(video) || !video.error) return;
+            const failed = video.getAttribute("src");
+            if (failed === video.dataset.original) video.denied = true;
+            else {
+                for (const width of [384, 256]) {
+                    if (video.getAttribute("data-src-" + width) === failed) video.removeAttribute("data-src-" + width);
+                }
+            }
+            stop(video, true);
+            rank();
+        });
+        observer.observe(video);
+    }
+
+    function setPaused(value) {
+        paused = value;
+        if (!paused) for (const video of visible.keys()) video.denied = false;
+        rank();
+    }
+
+    document.addEventListener("visibilitychange", rank);
+    connection?.addEventListener?.("change", configure);
+    addEventListener("online", configure);
+    addEventListener("offline", configure);
+    reducedData.addEventListener("change", configure);
+    reducedMotion.addEventListener("change", () => setPaused(reducedMotion.matches));
+    configure();
+    return setPaused;
+}

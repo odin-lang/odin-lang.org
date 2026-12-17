@@ -1,0 +1,216 @@
+// Run with node --test tests/gallery-videos.test.mjs (Node 22.7+).
+import test from "node:test";
+import assert from "node:assert/strict";
+import { setupGalleryVideos } from "../themes/odin/static/js/gallery-videos.js";
+
+// A controllable media clock lets us test stalls independently of page frame rate.
+function simulate(t, { type = "4g", cores = 8, memory = 8, saveData = false, reduced = false } = {}) {
+    const connection = Object.assign(new EventTarget(), { effectiveType: type, saveData });
+    const preference = Object.assign(new EventTarget(), { matches: reduced });
+    const videos = Array.from({ length: 4 }, (_, i) => Object.assign(new EventTarget(), {
+        dataset: { original: "full" + i },
+        parentElement: { classList: { add() {}, remove() {} } },
+        card: Object.assign(new EventTarget(), { matches() { return this.selected; } }),
+        closest() { return this.card; },
+        hasAttribute(name) { return name === "data-src-256"; },
+        getAttribute(name) { return name === "src" ? this.src : name.slice(-3); },
+        removeAttribute(name) { delete this[name]; },
+        currentTime: 0, readyState: 4, total: 0, dropped: 0,
+        getVideoPlaybackQuality() { return { totalVideoFrames: this.total, droppedVideoFrames: this.dropped }; },
+        starts: 0,
+        play() { this.starts++; this.paused = false; return Promise.resolve(); },
+        pause() { this.paused = true; },
+        load() {}
+    }));
+    let now = 1, notify, frame;
+    const globals = {
+        document: Object.assign(new EventTarget(), { querySelectorAll: () => videos }),
+        navigator: { connection, deviceMemory: memory, hardwareConcurrency: cores },
+        performance: { now: () => now },
+        matchMedia: query => query.includes("data") ? preference : new EventTarget(),
+        addEventListener() {},
+        IntersectionObserver: class {
+            constructor(callback) { notify = callback; }
+            observe() {}
+        },
+        requestAnimationFrame(callback) { frame = callback; return 1; },
+        cancelAnimationFrame() { frame = null; }
+    };
+    for (const [name, value] of Object.entries(globals)) {
+        const original = Object.getOwnPropertyDescriptor(globalThis, name);
+        Object.defineProperty(globalThis, name, { value, configurable: true });
+        t.after(() => {
+            if (original) Object.defineProperty(globalThis, name, original);
+            else delete globalThis[name];
+        });
+    }
+    const renderPressure = [];
+    const pause = setupGalleryVideos(busy => renderPressure.push(busy));
+    const refresh = () => notify(videos.map(target => ({ target, intersectionRatio: 1 })));
+    const exit = (bottom = 0) => notify(videos.map(target => ({
+        target, intersectionRatio: 0, boundingClientRect: { bottom }
+    })));
+    refresh();
+    const sources = () => videos.map(v => v.src).filter(Boolean);
+    function advance(ms, { interval = 16, stalled = false, drop = false } = {}) {
+        const end = now + ms;
+        for (; now < end; now += interval) {
+            for (const v of videos) {
+                if (v.paused || !v.src || stalled) continue;
+                v.currentTime += interval / 1000;
+                v.total++;
+                if ((drop || v.drop) && v.total % 5 === 0) v.dropped++;
+            }
+            frame?.(now);
+        }
+        return sources();
+    }
+    function change(properties) {
+        Object.assign(connection, properties);
+        connection.dispatchEvent(new Event("change"));
+        return sources();
+    }
+    return { videos, sources, advance, change, refresh, exit, pause, renderPressure };
+}
+
+test("a quick return to the marquee avoids restarting buffered decoders", t => {
+    t.mock.timers.enable({ apis: ["setTimeout"] });
+    const env = simulate(t);
+    env.exit();
+    t.mock.timers.tick(1000);
+    env.refresh();
+    t.mock.timers.tick(1500);
+    assert.ok(env.videos.every(v => !v.paused && v.starts === 1));
+    env.exit();
+    t.mock.timers.tick(2200);
+    assert.ok(env.videos.every(v => v.paused));
+    t.mock.timers.tick(3500);
+    assert.deepEqual(env.sources(), []);
+});
+
+test("horizontal exits, unbuffered clips and gallery pages pause immediately", t => {
+    t.mock.timers.enable({ apis: ["setTimeout"] });
+    const env = simulate(t);
+    env.exit(400);
+    assert.ok(env.videos.every(v => v.paused));
+    env.refresh();
+    env.videos[0].readyState = 3;
+    env.videos[1].closest = () => null;
+    env.exit();
+    assert.deepEqual(env.videos.map(v => v.paused), [true, true, false, false]);
+    env.pause(true);
+    assert.ok(env.videos.every(v => v.paused));
+    env.pause(false);
+    assert.ok(env.videos.every(v => v.paused));
+});
+
+test("a slower connection immediately cancels the grace period", t => {
+    const env = simulate(t);
+    env.exit();
+    assert.deepEqual(env.change({ effectiveType: "3g" }), []);
+    env.refresh();
+    assert.deepEqual(env.sources(), ["256"]);
+    env.exit();
+    assert.deepEqual(env.sources(), []);
+});
+
+test("limited hardware releases offscreen clips immediately", t => {
+    const env = simulate(t, { cores: 2, memory: 2 });
+    env.exit();
+    assert.deepEqual(env.sources(), []);
+});
+
+test("2G and Data Saver prevent requests and stop existing streams", t => {
+    const env = simulate(t, { type: "slow-2g" });
+    assert.deepEqual(env.advance(20000), []);
+    assert.deepEqual(env.change({ effectiveType: "2g" }), []);
+    assert.deepEqual(env.change({ effectiveType: "4g" }), Array(4).fill("384"));
+    assert.deepEqual(env.change({ saveData: true }), []);
+    assert.deepEqual(env.change({ saveData: false, effectiveType: "3g" }), ["256"]);
+    assert.deepEqual(env.change({ effectiveType: "slow-2g" }), []);
+});
+
+test("reduced data prevents even initial video requests", t => {
+    assert.deepEqual(simulate(t, { reduced: true }).sources(), []);
+});
+
+for (const profile of [{ cores: 2 }, { memory: 2 }, { type: null, cores: null, memory: null }]) {
+    test("limited or unknown hardware ramps up after actual progress " + JSON.stringify(profile), t => {
+        const env = simulate(t, profile);
+        assert.deepEqual(env.sources(), ["256", "256"]);
+        assert.equal(env.advance(4200).length, 3);
+        assert.equal(env.advance(4200).length, 4);
+        assert.deepEqual(env.advance(10500), ["384", "256", "256", "256"]);
+        assert.deepEqual(env.advance(12500), Array(4).fill("384"));
+    });
+}
+
+test("a fast page with stalled media backs off and later probes for recovery", t => {
+    const env = simulate(t, { type: "3g" });
+    assert.deepEqual(env.advance(4500, { stalled: true }), []);
+    assert.deepEqual(env.renderPressure, []);
+    assert.deepEqual(env.advance(12500), ["256"]);
+    assert.deepEqual(env.advance(4500), ["256", "256"]);
+});
+
+test("ease decorative motion at 30 fps while keeping every video running", t => {
+    const env = simulate(t);
+    assert.deepEqual(env.advance(6500, { interval: 33 }), Array(4).fill("384"));
+    assert.deepEqual(env.renderPressure, [true, true, true]);
+});
+
+test("ease decorative motion before cutting playback and wait for smooth recovery", t => {
+    const env = simulate(t);
+    assert.deepEqual(env.advance(2300, { interval: 55 }), Array(4).fill("384"));
+    assert.deepEqual(env.renderPressure, [true]);
+    env.advance(4000);
+    assert.deepEqual(env.renderPressure, [true]);
+    env.advance(2200);
+    assert.deepEqual(env.renderPressure, [true, false]);
+});
+
+test("a stalled clip gives up its slot before a healthy clip", t => {
+    const env = simulate(t, { cores: 2 });
+    env.videos[0].readyState = 1;
+    assert.deepEqual(env.advance(4500), ["256"]);
+    assert.equal(env.videos[0].src, undefined);
+    assert.equal(env.videos[1].paused, false);
+});
+
+test("a visibility update during a slow start keeps the same download", t => {
+    const env = simulate(t, { type: "3g" });
+    env.advance(2200, { stalled: true });
+    env.refresh();
+    assert.equal(env.videos[0].src, "256");
+    assert.deepEqual(env.advance(2300), ["256"]);
+});
+
+test("a single decoder dropping frames does not restart healthy clips or immediately retry", t => {
+    const env = simulate(t);
+    env.videos[1].drop = true;
+    assert.deepEqual(env.advance(6300), ["384", "256", "384", "384"]);
+    env.videos[1].drop = false;
+    assert.deepEqual(env.advance(50000), ["384", "256", "384", "384"]);
+    assert.deepEqual(env.advance(13000), Array(4).fill("384"));
+    assert.deepEqual(env.videos.map(v => v.starts), [1, 3, 1, 1]);
+});
+
+test("expanded cards get the first slot and quality upgrade", t => {
+    const env = simulate(t, { cores: 2 });
+    const card = env.videos[3].card;
+    card.selected = true;
+    card.dispatchEvent(new Event("expandedchange"));
+    assert.equal(env.videos[3].src, "256");
+    assert.deepEqual(env.advance(19000), ["256", "256", "256", "384"]);
+});
+
+for (const load of [{ interval: 55 }, { drop: true }]) {
+    test("sustained pressure lowers resolution before concurrency " + JSON.stringify(load), t => {
+        const env = simulate(t);
+        const first = env.advance(6250, load);
+        assert.equal(first.length, 4);
+        assert.ok(first.includes("256"));
+        assert.ok(env.advance(11000, load).length < 4);
+        assert.equal(env.advance(14000).length, 4);
+    });
+}

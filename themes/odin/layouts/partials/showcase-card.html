@@ -11,14 +11,6 @@
 
 {{- $preview := $project.Params.showcase_preview | default $project.Params.game_preview -}}
 {{- $video := $project.Params.showcase_video | default $project.Params.game_video -}}
-{{- $videoType := $project.Params.game_video_type | default "" -}}
-{{- if and $video (not $videoType) -}}
-    {{- if hasSuffix $video ".webm" -}}
-        {{- $videoType = "video/webm" -}}
-    {{- else -}}
-        {{- $videoType = "video/mp4" -}}
-    {{- end -}}
-{{- end -}}
 {{- $description := $project.Params.showcase_description | default $project.Params.game_description -}}
 {{- $href := $project.Params.redirect | default $project.RelPermalink -}}
 {{- $isGame := isset $project.Params "game_platform" -}}
@@ -31,6 +23,7 @@
 
 <a
     class="showcase-spotlight-card{{ if $project.Params.showcase_media_fit }} showcase-spotlight-card--{{ $project.Params.showcase_media_fit }}{{ end }}{{ if $isMarquee }} showcase-marquee-card{{ end }}"
+    {{ if .duplicate }}tabindex="-1"{{ end }}
     href="{{ $href }}"
     target="_blank"
     rel="noopener noreferrer"
@@ -41,30 +34,29 @@
             class="gallery-video-poster"
             src="{{ $preview }}"
             alt="Preview of {{ $project.Title }}"
-            loading="{{ if $isMarquee }}eager{{ else }}lazy{{ end }}"
+            loading="lazy"
             decoding="async"
         >
         <video
             loop
             muted
             playsinline
-            preload="{{ if $isMarquee }}auto{{ else }}metadata{{ end }}"
-            poster="{{ $preview }}"
+            preload="none"
+            data-original="{{ $video }}"
+            {{ $name := printf "%s.mp4" (strings.TrimSuffix (path.Ext $video) (path.Base $video)) }}
+            {{ range slice 384 256 }}
+                {{ $path := printf "/images/marquee/%d/%s" . $name }}
+                {{ if and (or $isMarquee (eq . 256)) (fileExists (printf "static%s" $path)) }}data-src-{{ . }}="{{ $path }}"{{ end }}
+            {{ end }}
             controlslist="nofullscreen nodownload noremoteplayback"
             disablepictureinpicture
             data-gallery-video
-            {{- if $isMarquee }} data-gallery-lazy="true"{{ end }}
-        >
-            <source
-                {{- if $isMarquee }} data-src="{{ $video }}"{{ else }} src="{{ $video }}"{{ end }}
-                type="{{ $videoType }}"
-            >
-        </video>
+        ></video>
         {{- else if $preview -}}
         <img
             src="{{ $preview }}"
             alt="Preview of {{ $project.Title }}"
-            loading="{{ if $isMarquee }}eager{{ else }}lazy{{ end }}"
+            loading="lazy"
         >
         {{- else -}}
         <div class="games-card-fallback" aria-hidden="true"><span>{{ $project.Title }}</span></div>

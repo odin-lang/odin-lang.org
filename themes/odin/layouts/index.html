@@ -1,216 +1,148 @@
 {{ define "main" }}
 <main id="main" tabindex="-1">
-    <section class="section-style-1" id="home-hero-header">
-        <div class=" container d-flex flex-column justify-content-center align-items-center text-center p-5 ">
-            <img class="img-fluid mb-5 hero-logo" src="/logo.svg" height="120" alt="Odin" />
-            <h1 class="fw-normal"><b>Odin</b> Programming Language</h1>
-            <h2 class="fw-normal slogan-line">
-                <span class="slogan-rotator" data-slogan-interval="4200">{{ .Site.Params.Slogan }}</span>
-            </h2>
-            {{ with .Site.Params.slogans }}
-            <script type="application/json" id="slogan-data">{{ . | jsonify }}</script>
-            {{ end }}
-            <div class="d-flex flex-wrap justify-content-center gap-2 mt-3">
-                <a href="/docs/overview" class="btn btn-secondary text-light">
-                    Overview
+    <div class="home-intro">
+        <div class="home-waves" aria-hidden="true"><span></span><span></span></div>
+        <section id="home-hero-header" class="text-center">
+            <h1><img class="hero-logo" src="/logo.svg" width="345" height="99" alt="Odin Programming Language"></h1>
+            <p>{{ .Site.Params.Slogan }}</p>
+            <div class="d-flex justify-content-center gap-2 flex-wrap">
+                <a class="btn home-download" href="/docs/install/">
+                    <svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                        <path d="M12 2v13m-6-6 6 6 6-6M4 16v5h16v-5"/>
+                    </svg>
+                    Download Odin
                 </a>
-                <a href="/docs/install" class="btn btn-outline-light">
-                    Download
-                </a>
+                <a class="btn btn-outline-light" href="/docs/overview/">Overview →</a>
             </div>
-        </div>
-    </section>
-
-    {{ $showcasePage := site.GetPage "showcase" }}
-    {{ $gamesPage := site.GetPage "games" }}
-    {{ $showcaseProjects := slice }}
-    {{ $steamGames := slice }}
-    {{ if $showcasePage }}
-        {{ $showcaseProjects = $showcasePage.Pages.ByLastmod.Reverse }}
-    {{ end }}
-    {{ if $gamesPage }}
-        {{ $steamGames = where $gamesPage.Pages "Params.game_platform" "Steam" }}
-        {{ $steamGames = $steamGames.ByDate.Reverse }}
-    {{ end }}
-
-    <section class="home-showcase" id="users">
-        <div class="home-showcase-marquee pt-3" aria-label="Projects and games built with Odin">
-            {{ partial "showcase-marquee-row.html" (dict "projects" $showcaseProjects "direction" "forwards") }}
-            {{ partial "showcase-marquee-row.html" (dict "projects" $steamGames "direction" "reverse") }}
-        </div>
-
-        <div class="container pb-5 pt-4 text-center">
-            <h2 class="mb-2">The Data-Oriented Language for People Who Ship</h2>
-            <p class="home-showcase-lede mx-auto mb-4">
-                Software from the <a href="/showcase" class="link-light">Showcase</a>
-                and games shipping on <a href="/games" class="link-light">Steam</a>,
-                all built with Odin.
-            </p>
-            <a href="/showcase" class="btn btn-outline-light me-2">See the Showcase</a>
-            <a href="/games" class="btn btn-outline-light">See the Games</a>
-        </div>
-    </section>
-
-    <section class="bg-secondary text-light">
-        <div class="container py-5">
-            <div
-                class="
-                    row
-                    justify-content-center
-                    align-items-center
-                    text-center
-                    gy-2
-                "
-            >
-                <div class="col-auto mx-2">
-                    <h2>Join the Odin community on Discord.</h2>
-                </div>
-                <div class="col-auto mx-2">
-                    <a href="https://discord.gg/vafXTdubwr" class="btn btn-outline-light">Join Discord</a>
-                </div>
+        </section>
+        <section id="example" aria-label="Code examples" tabindex="-1">
+            {{ partial "home-examples.html" . }}
+            <div class="home-links">
+                <a href="/docs/">Read the Docs</a>
+                <a href="https://github.com/odin-lang/Odin/blob/master/examples/demo/demo.odin">Full Demo &#8599;&#65038;</a>
+                <a href="https://github.com/odin-lang/examples">More Examples &#8599;&#65038;</a>
             </div>
-        </div>
-    </section>
+        </section>
+        {{ $showcasePage := site.GetPage "showcase" }}
+        {{ $gamesPage := site.GetPage "games" }}
+        {{ $showcaseProjects := slice }}
+        {{ $steamGames := slice }}
+        {{ if $showcasePage }}
+            {{ $showcaseProjects = $showcasePage.Pages.ByLastmod.Reverse }}
+        {{ end }}
+        {{ if $gamesPage }}
+            {{ $steamGames = where $gamesPage.Pages "Params.game_platform" "Steam" }}
+            {{ $steamGames = $steamGames.ByDate.Reverse }}
+        {{ end }}
 
-    <section class="section-style-1" id="example">
-        <div class="container py-5">
-            <div class="row g-4">
-                <div class="col-lg col-lg-6">
-                    <h2 class="mb-4">Programming Done Right</h2>
-                    <p>
-                        Odin is a general-purpose programming language with distinct typing built for high performance, modern systems and data-oriented programming.
-                    </p>
-                    <p>
-                        Odin is the C alternative for the Joy of Programming.
-                    </p>
-
-                    <div class="d-flex gap-2 flex-wrap">
-                        <a href="/docs" class="btn btn-outline-light">
-                            Read the Docs
-                        </a>
-                        <a href="https://github.com/odin-lang/Odin/blob/master/examples/demo/demo.odin" class="btn btn-outline-light">
-                            See the Full Demo
-                        </a>
-                        <a href="https://github.com/odin-lang/examples" class="btn btn-outline-light">
-                            See More Examples
-                        </a>
-                    </div>
-                </div>
-                <div class="col-lg col-lg-6">
-                    <div class="code-example" id="home-code-example">
-                        <div class="code-tabs" role="tablist" aria-label="Odin code examples">
-                            <button class="code-tab is-active" type="button" role="tab" aria-selected="true"  aria-controls="example-1-code"  data-target="example-1-code"  data-file="hellope.odin">Hellope</button>
-                            <button class="code-tab"           type="button" role="tab" aria-selected="false" aria-controls="example-2-code"  data-target="example-2-code"  data-file="arrays.odin">Array Programming</button>
-                            <button class="code-tab"           type="button" role="tab" aria-selected="false" aria-controls="example-3-code"  data-target="example-3-code"  data-file="defer.odin">Defer</button>
-                            <button class="code-tab"           type="button" role="tab" aria-selected="false" aria-controls="example-4-code"  data-target="example-4-code"  data-file="bit_set.odin">Bit Sets</button>
-                            <button class="code-tab"           type="button" role="tab" aria-selected="false" aria-controls="example-5-code"  data-target="example-5-code"  data-file="enumerated_arrays.odin">Enumerated Arrays</button>
-                            <button class="code-tab"           type="button" role="tab" aria-selected="false" aria-controls="example-6-code"  data-target="example-6-code"  data-file="using.odin">Using</button>
-                            <button class="code-tab"           type="button" role="tab" aria-selected="false" aria-controls="example-7-code"  data-target="example-7-code"  data-file="slices.odin">Slices</button>
-                            <button class="code-tab"           type="button" role="tab" aria-selected="false" aria-controls="example-8-code"  data-target="example-8-code"  data-file="labelled_control_flow.odin">Labelled Control Flow</button>
-                            <button class="code-tab"           type="button" role="tab" aria-selected="false" aria-controls="example-9-code"  data-target="example-9-code"  data-file="multiple_return_values.odin">Multiple Return Values</button>
-                            <button class="code-tab"           type="button" role="tab" aria-selected="false" aria-controls="example-10-code" data-target="example-10-code" data-file="simd.odin">SIMD</button>
-                            <button class="code-tab"           type="button" role="tab" aria-selected="false" aria-controls="example-11-code" data-target="example-11-code" data-file="asm.odin">Inline Assembly</button>
-                        </div>
-
-                        <div class="code-window">
-                            <div class="code-window-bar">
-                                <span class="code-window-file" id="code-window-file">hellope.odin</span>
-                                <button class="code-copy" type="button" id="code-copy-btn" aria-label="Copy code to clipboard">
-                                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="9" y="9" width="13" height="13" rx="2" ry="2"></rect><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"></path></svg>
-                                    <span class="code-copy-label">Copy</span>
-                                </button>
-                            </div>
-                            <div class="code-window-body">
-                                <div class="code-pane is-active" id="example-1-code" role="tabpanel">
-                                    <pre><code class="language-odin home-code-example"
-                                        >{{ partial "odin-examples/hellope" }}</code
-                                    ></pre>
-                                </div>
-                                <div class="code-pane" id="example-2-code" role="tabpanel">
-                                    <pre><code class="language-odin home-code-example"
-                                        >{{ partial "odin-examples/array-programming" }}</code
-                                    ></pre>
-                                </div>
-                                <div class="code-pane" id="example-3-code" role="tabpanel">
-                                    <pre><code class="language-odin home-code-example"
-                                        >{{ partial "odin-examples/defer" }}</code
-                                    ></pre>
-                                </div>
-                                <div class="code-pane" id="example-4-code" role="tabpanel">
-                                    <pre><code class="language-odin home-code-example"
-                                        >{{ partial "odin-examples/bit_set" }}</code
-                                    ></pre>
-                                </div>
-                                <div class="code-pane" id="example-5-code" role="tabpanel">
-                                    <pre><code class="language-odin home-code-example"
-                                        >{{ partial "odin-examples/enumerated_arrays" }}</code
-                                    ></pre>
-                                </div>
-                                <div class="code-pane" id="example-6-code" role="tabpanel">
-                                    <pre><code class="language-odin home-code-example"
-                                        >{{ partial "odin-examples/using" }}</code
-                                    ></pre>
-                                </div>
-                                <div class="code-pane" id="example-7-code" role="tabpanel">
-                                    <pre><code class="language-odin home-code-example"
-                                        >{{ partial "odin-examples/slices" }}</code
-                                    ></pre>
-                                </div>
-                                <div class="code-pane" id="example-8-code" role="tabpanel">
-                                    <pre><code class="language-odin home-code-example"
-                                        >{{ partial "odin-examples/label_control_flow" }}</code
-                                    ></pre>
-                                </div>
-                                <div class="code-pane" id="example-9-code" role="tabpanel">
-                                    <pre><code class="language-odin home-code-example"
-                                        >{{ partial "odin-examples/multiple_return_values" }}</code
-                                    ></pre>
-                                </div>
-                                <div class="code-pane" id="example-10-code" role="tabpanel">
-                                    <pre><code class="language-odin home-code-example"
-                                        >{{ partial "odin-examples/simd" }}</code
-                                    ></pre>
-                                </div>
-                                <div class="code-pane" id="example-11-code" role="tabpanel">
-                                    <pre><code class="language-odin home-code-example"
-                                        >{{ partial "odin-examples/asm" }}</code
-                                    ></pre>
-                                </div>
-                            </div>
-                        </div>
-                    </div>
-                </div>
+        <section id="users" aria-labelledby="made-with-odin">
+            <div class="home-links">
+                <h2 id="made-with-odin">Made with Odin</h2>
+                <a href="/showcase/">Showcase &#8599;&#65038;</a>
+                <a href="/games/">Games &#8599;&#65038;</a>
+                <button type="button" id="motion-toggle" hidden>
+                    <svg width="14" height="14" viewBox="0 0 16 16" fill="currentColor" aria-hidden="true">
+                        <path d="M3 2h3v12H3zm7 0h3v12h-3z"/>
+                    </svg>
+                    <span>Pause</span>
+                </button>
             </div>
+            <a class="skip-link d-lg-none" href="#example">Skip to code examples</a>
+            <div class="home-showcase-marquee">
+                {{ partial "showcase-marquee-row.html" (dict "projects" $showcaseProjects "direction" "forwards" "label" "Software") }}
+                {{ partial "showcase-marquee-row.html" (dict "projects" $steamGames "direction" "reverse" "label" "Steam games") }}
+            </div>
+            <div class="container text-center home-shipping">
+                <h2>The data-oriented language for people who ship</h2>
+                <p>Software from the <a href="/showcase/">Showcase</a> and games shipping on <a href="/games/">Steam</a>, all built with Odin.</p>
+            </div>
+        </section>
+    </div>
+    <section class="home-discord">
+        <div>
+            <h2>Join the Odin community on Discord</h2>
+            <p>Ask questions, share your projects and meet other Odin programmers.</p>
         </div>
+        <a href="https://discord.gg/vafXTdubwr" class="btn home-download">Join Discord &#8599;&#65038;</a>
     </section>
 
     <section class="section-style-3" id="principles">
-        <div class="container py-5">
+        <svg class="home-divider" aria-hidden="true" preserveAspectRatio="none" viewBox="0 0 1440 145" fill="none">
+            <path fill="var(--wave-light)" d="M-2 39 Q360 118 770 52 T1442 58V160H-2Z"/>
+            <path fill="var(--wave-dark)" d="M-2 58 Q370 -42 770 68 T1442 55V160H-2Z"/>
+            <path fill="var(--home-panel)" d="M-2 71 C465 182 968 -19 1442 82V160H-2Z"/>
+        </svg>
+        <div class="container home-section">
             <h2 class="mb-4">The Odin Principles</h2>
-            <div class="row g-4">
+            <div class="row g-4 g-xl-5">
                 <div class="col-lg">
-                    <h3 class="fw-normal">Simplicity</h3>
+                    <svg class="principle-art" aria-hidden="true" viewBox="0 0 120 76" fill="none">
+                        <rect x="6" y="7" width="100" height="62" rx="6" stroke-width="3"/>
+                        <path d="M6 23h100"/>
+                        <path d="M16 15h.1m7 0h.1m7 0h.1" stroke-width="4"/>
+                        <g transform="translate(13 15) scale(.77)">
+                            <text x="3" y="50" font-family="Consolas,monospace" font-weight="600" font-size="27" fill="currentColor" stroke="none">x<tspan x="33" fill="var(--home-accent)">:=</tspan><tspan x="78">42</tspan></text>
+                        </g>
+                    </svg>
+                    <h3>Simplicity</h3>
                     <p>
-                        Odin has been designed for readability, scalability, and <a href="https://en.wikipedia.org/wiki/Orthogonality_(programming)">orthogonality</a> of concepts. Simplicity is complicated to get right, clear is better than clever.
+                        Odin has been designed for readability, scalability, and orthogonality of concepts. Simplicity is complicated to get right, clear is better than clever.
                     </p>
                 </div>
                 <div class="col-lg">
-                    <h3 class="fw-normal">High Performance</h3>
+                    <svg class="principle-art" aria-hidden="true" viewBox="0 0 120 76" fill="none">
+                        <g transform="translate(62 44)">
+                            <circle r="28" stroke-width="3.1"/>
+                            <g transform="scale(1.06)">
+                                <path d="M0 -20v5M0 15v5M-20 0h5M15 0h5M-14 -14l2 2M-14 14l2 -2M14 14l-2 -2"/>
+                                <path d="M6 -20A21 21 0 0 1 20 -6" stroke="var(--home-accent)" stroke-width="3.5"/>
+                            </g>
+                            <path d="M-4 -28v-6h8v6"/>
+                            <rect x="-9" y="-41" width="18" height="7" rx="2"/>
+                            <path d="M20 -20l5 -5m-3 -3 6 6M-31 -14h-14M-35 -4h-20M-34 6h-14M-30 16h-9"/>
+                            <path stroke="var(--home-accent)" stroke-width="3.6" d="M-3 3L11.5 -11.5"/>
+                            <circle r="3.6" fill="var(--home-accent)" stroke="none"/>
+                        </g>
+                    </svg>
+                    <h3>High Performance</h3>
                     <p>
                         Odin allows for the highest performance through low-level control over the memory layout, <a href="/docs/overview/#implicit-context-system">memory management</a> and custom <a href="/docs/overview/#allocators">allocators</a> and so much more.
                     </p>
                 </div>
                 <div class="col-lg">
-                    <h3 class="fw-normal">For Modern Systems</h3>
+                    <svg class="principle-art" aria-hidden="true" viewBox="0 0 120 76" fill="none">
+                        <path d="M56 6 96 27 56 48 16 27Z" stroke-width="3"/>
+                        <path stroke-width="3" d="M16 27v10L56 58 96 37v-10M56 48v10"/>
+                        <path d="M23 40.67v8M89 40.67v8"/>
+                        <path d="M32 45.4v8M80 45.4v8"/>
+                        <path d="M41 50.13v8M71 50.13v8"/>
+                        <path d="M50 54.85v8M62 54.85v8"/>
+                        <g stroke-width="1.9">
+                            <path d="M56 13.35 69 20.18 54 28.05 41 21.23Z" stroke="var(--home-accent)" fill="var(--home-accent)"/>
+                            <path d="M74 22.8 82 27 67 34.88 59 30.68Z" fill="currentColor" fill-opacity=".35"/>
+                            <path d="M36 23.85 42 27 36 30.15 30 27Z" fill="currentColor"/>
+                            <path d="M46 29.1 52 32.25 46 35.4 40 32.25Z" fill="currentColor"/>
+                            <path d="M56 34.35 62 37.5 56 40.65 50 37.5Z" fill="currentColor"/>
+                        </g>
+                    </svg>
+                    <h3>For Modern Systems</h3>
                     <p>
                         Odin is designed from the bottom up for the modern computer, with built-in support for <a href="/docs/overview/#soa-data-types">SOA data types</a>, <a href="/docs/overview/#fixed-arrays">array programming</a>, and other features.
                     </p>
-                    <!--<p>
-                        No need to pretend you are programming for a PDP-11 anymore. -kek
-                    </p>-->
                 </div>
                 <div class="col-lg">
-                    <h3 class="fw-normal">Joy of Programming</h3>
+                    <svg class="principle-art" aria-hidden="true" viewBox="0 0 120 76" fill="none">
+                        <g stroke-width="3.1">
+                            <rect x="26" y="4" width="60" height="51" rx="6"/>
+                            <path d="M34 12Q56 10.5 78 12Q79.5 30 78 47Q56 48.5 34 47Q32.5 30 34 12Z" stroke-width="2.8"/>
+                            <path d="M49 21v6m14-6v6"/>
+                            <path d="M42.5 32.5C42.5 40 69.5 40 69.5 32.5" stroke="var(--home-accent)"/>
+                            <path d="M36 55v4m40-4v4M61 66h14M33 66h.1m5 0h.1m5 0h.1"/>
+                            <rect x="22" y="59" width="68" height="14" rx="3"/>
+                        </g>
+                        <circle cx="52" cy="66" r="1.9" fill="var(--home-accent)" stroke="none"/>
+                    </svg>
+                    <h3>Joy of Programming</h3>
                     <p>
                         We got into programming because we love to solve problems. Why shouldn't our tools bring us joy whilst doing it? Enjoy programming again, with Odin!
                     </p>
@@ -225,8 +157,18 @@
     </section>
 
     <section class="section-style-2" id="batteries-included">
-        <div class="container py-5">
-            <div class="row g-4">
+        <svg class="home-divider" viewBox="0 0 1440 145" aria-hidden="true" preserveAspectRatio="none">
+            <path fill="var(--home-panel)" d="M-2 91 C313 8 522 161 987 105 Q1290 62 1442 80V-5H-2Z"/>
+            <clipPath id="home-lip">
+                <path d="M-2 91 C313 8 522 161 987 105 Q1290 62 1442 80V-5H-2Z"/>
+            </clipPath>
+            <g clip-path="url(#home-lip)">
+                <path fill="var(--wave-light)" d="M-2 63 C280 -65 562 137 945 89 S1270 96 1442 49V160H-2Z"/>
+                <path fill="var(--wave-dark)" d="M-2 35 C202 106 414 121 716 64 S1200 3 1442 63V160H-2Z"/>
+            </g>
+        </svg>
+        <div class="container home-section">
+            <div class="row g-4 g-xl-5">
                 <div class="col-lg">
                     <h2 class="mb-4">Batteries Included</h2>
                     <div>
@@ -257,16 +199,16 @@
                         </a>
                     </div>
                 </div>
-                <div class="col-lg text-center pt-4" id="vendor-packages">
-                    <a href="https://pkg.odin-lang.org/vendor/sdl2"                           rel="noopener" target="_blank"><img loading="lazy" decoding="async" class="mx-4 mb-4" height="64px" src="/vendor/companies/Simple_DirectMedia_Layer_Logo.svg"     alt="Simple DirectMedia Layer" /></a>
-                    <a href="https://pkg.odin-lang.org/vendor/raylib"                         rel="noopener" target="_blank"><img loading="lazy" decoding="async" class="mx-4 mb-4" height="64px" src="/vendor/companies/raylib_64x64.png"                      alt="raylib" /></a>
-                    <a href="https://pkg.odin-lang.org/vendor/OpenGL"                         rel="noopener" target="_blank"><img loading="lazy" decoding="async" class="mx-4 mb-4" height="64px" src="/vendor/companies/OpenGL_logo.svg"                       alt="OpenGL" /></a>
-                    <a href="https://github.com/odin-lang/Odin/tree/master/vendor/wasm/WebGL" rel="noopener" target="_blank"><img loading="lazy" decoding="async" class="mx-4 mb-4" height="64px" src="/vendor/companies/WebGL_Logo.svg"                        alt="WebGL" /></a>
-                    <a href="https://pkg.odin-lang.org/vendor/vulkan"                         rel="noopener" target="_blank"><img loading="lazy" decoding="async" class="mx-4 mb-4" width="200px" src="/vendor/companies/Vulkan_logo.svg"                       alt="Vulkan" /></a>
-                    <a href="https://pkg.odin-lang.org/vendor/darwin/Metal"                   rel="noopener" target="_blank"><img loading="lazy" decoding="async" class="mx-4 mb-4" height="64px" src="/vendor/companies/Metal_2_Logo.png"                      alt="Metal" /></a>
-                    <a href="https://github.com/odin-lang/Odin/tree/master/vendor/directx"    rel="noopener" target="_blank"><img loading="lazy" decoding="async" class="mx-4 mb-4 img-dark-mode-invert" height="64px" src="/vendor/companies/DirectX_logo.svg" alt="DirectX" /></a>
-                    <a href="https://pkg.odin-lang.org/vendor/wgpu"                           rel="noopener" target="_blank">
-                        <svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" viewBox="0 0 61.657897 79.084803" class="mx-4 mb-4" height="64px" aria-label="wgpu">
+                <div class="col-lg align-self-center" id="vendor-packages">
+                    <a href="https://pkg.odin-lang.org/vendor/sdl2" rel="noopener" target="_blank"><img loading="lazy" decoding="async" class="vendor-mono" src="/vendor/companies/Simple_DirectMedia_Layer_Logo.svg" alt="Simple DirectMedia Layer" /></a>
+                    <a class="small-logo" href="https://pkg.odin-lang.org/vendor/raylib" rel="noopener" target="_blank"><img loading="lazy" decoding="async" src="/vendor/companies/raylib_64x64.png" alt="raylib" /></a>
+                    <a href="https://pkg.odin-lang.org/vendor/OpenGL" rel="noopener" target="_blank"><img loading="lazy" decoding="async" class="vendor-opengl" src="/vendor/companies/OpenGL_logo.svg" alt="OpenGL" /></a>
+                    <a href="https://github.com/odin-lang/Odin/tree/master/vendor/wasm/WebGL" rel="noopener" target="_blank"><img loading="lazy" decoding="async" class="vendor-red" src="/vendor/companies/WebGL_Logo.svg" alt="WebGL" /></a>
+                    <a href="https://pkg.odin-lang.org/vendor/vulkan" rel="noopener" target="_blank"><img loading="lazy" decoding="async" class="vendor-red" src="/vendor/companies/Vulkan_logo.svg" alt="Vulkan" /></a>
+                    <a class="small-logo" href="https://pkg.odin-lang.org/vendor/darwin/Metal" rel="noopener" target="_blank"><img loading="lazy" decoding="async" src="/vendor/companies/Metal_2_Logo.png" alt="Metal" /></a>
+                    <a href="https://github.com/odin-lang/Odin/tree/master/vendor/directx" rel="noopener" target="_blank"><img loading="lazy" decoding="async" class="vendor-mono" src="/vendor/companies/DirectX_logo.svg" alt="DirectX" /></a>
+                    <a class="small-logo" href="https://pkg.odin-lang.org/vendor/wgpu"                           rel="noopener" target="_blank">
+                        <svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" viewBox="0 0 61.657897 79.084803"  height="64px" aria-label="wgpu">
                             <linearGradient id="wgpu-logo-gradient-a" gradientUnits="userSpaceOnUse" x1="67.733323" x2="67.733323" y1="31.883125" y2="50.933122">
                                 <stop offset="0" stop-color="#91e12a"/>
                                 <stop offset="1" stop-color="#7b8a49"/>
@@ -288,7 +230,7 @@
                                 <stop offset="1" stop-color="#84d2f8"/>
                             </linearGradient>
                             <g transform="translate(-36.904387 -20.770627)">
-                                <text font-family="Aria" font-size="33.8667" letter-spacing="-1.03188" stroke-width=".264583" x="38.161156" y="90.082375" class="dark-mode-fill-white">
+                                <text font-family="Aria" font-size="33.8667" letter-spacing="-1.03188" stroke-width=".264583" x="38.161156" y="90.082375" >
                                     <tspan font-family="Arial" font-weight="bold" letter-spacing="-.978958" stroke-width=".264583" x="38.161156" y="90.082375">gpu</tspan>
                                 </text>
                                 <path d="m61.383325 40.34979 6.35-8.466666 6.34999 8.466666-6.34999 10.583331z" fill="url(#wgpu-logo-gradient-a)"/>
@@ -299,152 +241,55 @@
                             </g>
                         </svg>
                     </a>
-                    <a href="https://pkg.odin-lang.org/vendor/box3d"                     rel="noopener" target="_blank"><img loading="lazy" decoding="async" class="mx-4 mb-4" height="64px" src="/vendor/companies/box2d.svg"            alt="box3d" /></a>
-                    <a href="https://pkg.odin-lang.org/vendor/microui"                   rel="noopener" target="_blank"><img loading="lazy" decoding="async" class="mx-4 mb-4" height="64px" src="/vendor/companies/microui_logo.png"     alt="microui" /></a>
-                    <a href="https://pkg.odin-lang.org/vendor/miniaudio"                 rel="noopener" target="_blank"><img loading="lazy" decoding="async" class="mx-4 mb-4" height="36px" src="/vendor/companies/miniaudio_logo.png"   alt="miniaudio" /></a>
-                    <a href="https://pkg.odin-lang.org/vendor/curl"                      rel="noopener" target="_blank"><img loading="lazy" decoding="async" class="mx-4 mb-4" height="32px" src="/vendor/companies/curl-logo.svg"        alt="curl" /></a>
-                    <a href="https://pkg.odin-lang.org/vendor/lua"                       rel="noopener" target="_blank"><img loading="lazy" decoding="async" class="mx-4 mb-4" height="64px" src="/vendor/companies/lua_logo.png"         alt="lua" /></a>
-                    <a href="https://pkg.odin-lang.org/vendor/ggpo"                      rel="noopener" target="_blank"><img loading="lazy" decoding="async" class="mx-4 mb-4" height="64px" src="/vendor/companies/ggpo_logo.png"        alt="ggpo" /></a>
-                    <a href="https://pkg.odin-lang.org/vendor/commonmark"                rel="noopener" target="_blank"><img loading="lazy" decoding="async" class="mx-4 mb-4" height="64px" src="/vendor/companies/markdown-mark.png"    alt="commonmark" id="light-mode-icon" style="filter: invert(100%)" /></a>
-                    <a href="https://pkg.odin-lang.org/vendor/commonmark"                rel="noopener" target="_blank"><img loading="lazy" decoding="async" class="mx-4 mb-4" height="64px" src="/vendor/companies/markdown-mark.png"    alt="commonmark" id="dark-mode-icon" /></a>
+                    <a class="small-logo" href="https://pkg.odin-lang.org/vendor/box3d" rel="noopener" target="_blank"><img loading="lazy" decoding="async" class="vendor-box" src="/vendor/companies/box2d.svg" alt="Box3D" /></a>
+                    <a href="https://pkg.odin-lang.org/vendor/microui" rel="noopener" target="_blank"><img loading="lazy" decoding="async" src="/vendor/companies/microui_logo.png" alt="microui" /></a>
+                    <a class="wide-logo" href="https://pkg.odin-lang.org/vendor/miniaudio" rel="noopener" target="_blank"><img loading="lazy" decoding="async" class="vendor-audio" src="/vendor/companies/miniaudio_logo.png" alt="miniaudio" /></a>
+                    <a class="wide-logo" href="https://pkg.odin-lang.org/vendor/curl" rel="noopener" target="_blank"><img loading="lazy" decoding="async" class="vendor-mono" src="/vendor/companies/curl-logo.svg" alt="curl" /></a>
+                    <a class="small-logo" href="https://pkg.odin-lang.org/vendor/lua" rel="noopener" target="_blank"><img loading="lazy" decoding="async" class="vendor-lua" src="/vendor/companies/lua_logo.png" alt="lua" /></a>
+                    <a class="small-logo" href="https://pkg.odin-lang.org/vendor/ggpo" rel="noopener" target="_blank"><img loading="lazy" decoding="async" class="vendor-ggpo" src="/vendor/companies/ggpo_logo.png" alt="ggpo" /></a>
+                    <a class="markdown-logo" href="https://pkg.odin-lang.org/vendor/commonmark" rel="noopener" target="_blank"><img loading="lazy" decoding="async" class="vendor-mono" src="/vendor/companies/markdown-mark.png" alt="commonmark" /></a>
 
-                    <p class="pt-4 text-muted opacity-50 text-center">All product names, logos, and brands are property of their respective owners.</p>
+                    <p class="text-center">All product names, logos, and brands are property of their respective owners.</p>
                 </div>
             </div>
         </div>
+        <svg class="home-divider" aria-hidden="true" preserveAspectRatio="none" viewBox="0 0 1440 145" fill="none">
+            <path fill="var(--wave-light)" d="M-2 64 C247 158 550 8 788 45 S1190 135 1442 20V160H-2Z"/>
+            <path fill="var(--wave-dark)" d="M-2 69 C391 -72 723 161 1061 88 Q1267 35 1442 59V160H-2Z"/>
+            <path fill="var(--home-panel)" d="M-2 107 C326 4 716 152 1128 108 Q1341 92 1442 44V160H-2Z"/>
+        </svg>
     </section>
 
     <section class="section-style-3" id="community">
-        <div class="container py-5">
+        <div class="container home-section">
             <h2 class="mb-4">The Odin Community</h2>
-            <div class="row g-4">
+            <div class="row g-4 g-xl-5">
                 <div class="col-lg">
-                    <h3 class="mb-4">Odin is Open Source</h3>
-                    <p>
-                        Odin is an open source programming language and contributions from the community are welcome!
-                        If you want to help out, check the <a href="https://github.com/odin-lang/odin/issues" rel="noopener" target="_blank">issue tracker</a> for open issues that may interest you. Those labelled <a href="https://github.com/odin-lang/Odin/issues?q=is%3Aopen+is%3Aissue+label%3A%22help+wanted%22" rel="noopener" target="_blank">help wanted</a> are in particular need of community assistance right now.
-                    </p>
-                    <p>
-                        Join the Odin Discord and help us bring the joy of programming in Odin to all. 🥳
-                    </p>
-                    <div class="d-flex flex-wrap gap-2 mt-3">
-                        <a
-                            href="https://github.com/odin-lang/Odin"
-                            target="_blank"
-                            class="btn btn-outline-primary"
-                        >
-                            Browse Source
-                        </a>
-                        <a
-                            href="https://discord.gg/vafXTdubwr"
-                            target="_blank"
-                            class="btn btn-outline-primary"
-                        >
-                            Join Discord
-                        </a>
+                    <h3>Odin is open source</h3>
+                    <p>Share what you’re building on the <a href="https://forum.odin-lang.org/">forum</a>,
+                        ask questions on <a href="https://discord.gg/vafXTdubwr">Discord</a> or contribute to Odin itself.
+                        Look for <a href="https://github.com/odin-lang/Odin/issues?q=is%3Aopen+is%3Aissue+label%3A%22help+wanted%22">help wanted</a>
+                        on the issue tracker to get started.</p>
+                    <div class="home-links">
+                        <a href="https://github.com/odin-lang/Odin">Browse Source &#8599;&#65038;</a>
+                        <a href="https://github.com/odin-lang/Odin/issues">Issue Tracker &#8599;&#65038;</a>
                     </div>
                 </div>
                 <div class="col-lg">
-                    <div class="row">
-                        <h3 class="mb-4">Thank You!</h3>
-                        <div class="col-sm-auto">
-                            <a href="https://github.com/sponsors/odin-lang/" class="d-inline-block sponsors-logo-link">
-                                <img class="sponsors-logo sponsors-logo--light" src="/images/github_sponsors_black.png" alt="Odin GitHub Sponsors" />
-                                <img class="sponsors-logo sponsors-logo--dark" src="/images/github_sponsors_white.png" alt="Odin GitHub Sponsors" />
-                            </a>
-                        </div>
-                        <div class="col-sm-auto">
-                            <a href="https://www.patreon.com/gingerbill">
-                                <div style=" background-color: #ff424d; height: 100px !important; width: 250px; ">
-                                    <img src="/Digital-Patreon-Wordmark_White.png" alt="Odin Patreon" style="margin: 25px auto; width: 100%"/>
-                                </div>
-                            </a>
-                            <div class="mt-3">
-                                <a
-                                    href="https://github.com/sponsors/odin-lang/"
-                                    target="_blank"
-                                    class="btn btn-outline-primary"
-                                >
-                                    Sponsor Odin
-                                </a>
-                            </div>
-                        </div>
-                        <br>
+                    <h3>Thank you!</h3>
+                    <p>Thank you to everyone who contributes to Odin and to the sponsors who fund its development.
+                        You can support Odin through GitHub Sponsors or Patreon.</p>
+                    <div class="home-sponsors">
+                        <a href="https://github.com/sponsors/odin-lang/"><img src="/images/github_sponsors_white.png" alt="GitHub Sponsors"></a>
+                        <a href="https://www.patreon.com/gingerbill"><img src="/Digital-Patreon-Wordmark_White.png" alt="Patreon"></a>
                     </div>
+                    <a class="btn btn-outline-primary" href="https://github.com/sponsors/odin-lang/">Sponsor Odin &#8599;&#65038;</a>
                 </div>
             </div>
-            <br>
-            <h4 class="mb-4">GitHub Sponsors</h4>
-            <p>Thank you to everyone who sponsor <a href="https://github.com/sponsors/odin-lang/" rel="noopener" target="_blank">Odin</a>.</p>
         </div>
     </section>
 </main>
-<script>
-    (function () {
-        var root = document.getElementById("home-code-example");
-        if (!root) return;
-
-        var tabs = Array.prototype.slice.call(root.querySelectorAll(".code-tab"));
-        var fileEl = document.getElementById("code-window-file");
-
-        function activate(tab) {
-            tabs.forEach(function (t) {
-                var on = t === tab;
-                t.classList.toggle("is-active", on);
-                t.setAttribute("aria-selected", on ? "true" : "false");
-            });
-            root.querySelectorAll(".code-pane").forEach(function (p) {
-                p.classList.remove("is-active");
-            });
-            var pane = document.getElementById(tab.getAttribute("data-target"));
-            if (pane) pane.classList.add("is-active");
-            if (fileEl) fileEl.textContent = tab.getAttribute("data-file") || "";
-        }
-
-        tabs.forEach(function (tab, i) {
-            tab.tabIndex = tab.classList.contains("is-active") ? 0 : -1;
-            tab.addEventListener("click", function () { activate(tab); });
-            // Left/right arrow navigation across the tab strip.
-            tab.addEventListener("keydown", function (e) {
-                var next;
-                if (e.key === "ArrowRight") {
-                    next = tabs[(i + 1) % tabs.length];
-                } else if (e.key === "ArrowLeft") {
-                    next = tabs[(i - 1 + tabs.length) % tabs.length];
-                } else if (e.key === "Home") {
-                    next = tabs[0];
-                } else if (e.key === "End") {
-                    next = tabs[tabs.length - 1];
-                }
-                if (next) {
-                    e.preventDefault();
-                    next.focus();
-                    activate(next);
-                }
-            });
-        });
-
-        var copyBtn = document.getElementById("code-copy-btn");
-        if (copyBtn && navigator.clipboard) {
-            var label = copyBtn.querySelector(".code-copy-label");
-            copyBtn.addEventListener("click", function () {
-                var code = root.querySelector(".code-pane.is-active code");
-                if (!code) return;
-                navigator.clipboard.writeText(code.innerText).then(function () {
-                    copyBtn.classList.add("is-copied");
-                    if (label) label.textContent = "Copied!";
-                    setTimeout(function () {
-                        copyBtn.classList.remove("is-copied");
-                        if (label) label.textContent = "Copy";
-                    }, 1600);
-                }).catch(function () {});
-            });
-        }
-    })();
-</script>
-{{ if .IsHome }}
-<script src="/js/fade-in-logo-after-header.js"></script>
-{{ partial "gallery-videos.html" . }}
-{{ partial "showcase-marquee.html" . }}
-{{ end }}
+<script src="/js/home-examples.js"></script>
+<script src="/js/home.js"></script>
+<script type="module" src="/js/marquee.js"></script>
 {{ end }}

@@ -150,6 +150,11 @@
 <!-- Custom CSS -->
 <link href="/css/style.css" rel="stylesheet" />
 
+{{ if .IsHome }}
+<link href="/css/home.css" rel="stylesheet" />
+{{ partial "home-waves.html" . }}
+{{ end }}
+
 <title>{{ .Title }}{{ if not .IsHome }} | Odin Programming Language {{ end }}</title>
 
 <!-- RSS -->

@@ -7,8 +7,8 @@
 {{- $direction := .direction | default "forwards" -}}
 {{- $n := len $projects -}}
 {{- if gt $n 0 -}}
-<div class="home-showcase-marquee-group" aria-hidden="true">
-    <div class="home-showcase-marquee-row home-showcase-marquee-row--{{ $direction }}" tabindex="0">
+<div class="home-showcase-marquee-lane">
+    <div class="home-showcase-marquee-row home-showcase-marquee-row--{{ $direction }}" role="group" aria-label="{{ .label }}">
         <div class="home-showcase-marquee-track">
             <div class="home-showcase-marquee-group">
                 {{ range $projects }}
@@ -17,7 +17,7 @@
             </div>
             <div class="home-showcase-marquee-group" aria-hidden="true">
                 {{ range $projects }}
-                    {{ partial "showcase-card.html" (dict "project" . "variant" "marquee") }}
+                    {{ partial "showcase-card.html" (dict "project" . "variant" "marquee" "duplicate" true) }}
                 {{ end }}
             </div>
         </div>

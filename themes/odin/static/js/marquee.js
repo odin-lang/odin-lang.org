@@ -1,0 +1,163 @@
+import { setupGalleryVideos } from "./gallery-videos.js";
+
+(() => {
+    const toggle = document.getElementById("motion-toggle");
+    const reduced = matchMedia("(prefers-reduced-motion: reduce)");
+    const waves = document.querySelector(".home-waves");
+    const setVideoPause = setupGalleryVideos(busy => waves.classList.toggle("simple", busy));
+    const lanes = [];
+    let paused = reduced.matches;
+
+    let request = 0, previous = 0;
+    function frame(now) {
+        const elapsed = previous ? now - previous : 0;
+        previous = now;
+        for (const lane of lanes) if (lane.visible) lane.advance(Math.min(elapsed, 60));
+        request = requestAnimationFrame(frame);
+    }
+
+    function update() {
+        if (paused || document.hidden || !lanes.some(lane => lane.visible)) {
+            cancelAnimationFrame(request);
+            request = previous = 0;
+        } else if (!request) {
+            request = requestAnimationFrame(frame);
+        }
+    }
+
+    const laneObserver = new IntersectionObserver(entries => {
+        for (const entry of entries) entry.target.lane.visible = entry.isIntersecting;
+        update();
+    });
+
+    function setup(row) {
+        const groups = row.querySelectorAll(".home-showcase-marquee-group");
+        const reverse = row.classList.contains("home-showcase-marquee-row--reverse");
+        let span, offset, down, expanded;
+        let hovering = false, focused = false, dragging = false, touch = false;
+        let steering = 0, velocity = 0, lastX = 0, lastTime = 0;
+
+        // Measure only on resize. The identical second group makes wrapping seamless.
+        function measure() {
+            span = groups[1].offsetLeft - groups[0].offsetLeft;
+            // Start in the middle so both directions have room for a drag.
+            const step = span / groups[0].childElementCount;
+            offset = innerWidth <= 600 ? Math.floor(groups[0].childElementCount / 2) * step - (innerWidth - step) / 2
+                : span / 2 + (reverse ? -0.7 : 0.6) * step;
+            row.scrollLeft = offset;
+        }
+        measure();
+        new ResizeObserver(measure).observe(groups[0]);
+        function move(delta) {
+            if (!span) return;
+            const old = Math.round(offset);
+            offset = (offset + delta + span) % span;
+            if (Math.round(offset) !== old) row.scrollLeft = offset;
+        }
+        row.lane = {
+            visible: false,
+            advance(ms) {
+                if (down != null || focused || expanded) return;
+                if (steering) move(steering * ms * .26);
+                else if (Math.abs(velocity) > .025) {
+                    move(velocity * ms);
+                    velocity *= Math.exp(-ms / 285);
+                } else if (!hovering) move((reverse ? -.024 : .024) * ms);
+            }
+        };
+        lanes.push(row.lane);
+        laneObserver.observe(row);
+
+        for (const edge of row.parentElement.querySelectorAll(".home-showcase-marquee-edge")) {
+            edge.onpointerenter = () => steering = edge.classList.contains("home-showcase-marquee-edge--left") ? -1 : 1;
+            edge.onpointerleave = () => steering = 0;
+        }
+        for (const card of row.querySelectorAll("a")) {
+            card.addEventListener("pointerenter", event => {
+                const margin = innerWidth * .05;
+                if (event.pointerType === "mouse" && down == null &&
+                    event.clientX > margin && event.clientX < innerWidth - margin) reveal(card);
+            });
+        }
+        function reveal(card) {
+            const bounds = card.getBoundingClientRect();
+            const margin = Math.min(innerWidth * .045, (innerWidth - bounds.width) / 2);
+            const shift = Math.min(0, bounds.left - margin) + Math.max(0, bounds.right - innerWidth + margin);
+            row.scrollLeft += shift;
+            offset = row.scrollLeft;
+        }
+        row.onfocusin = event => {
+            focused = event.target.matches(":focus-visible");
+            if (focused) reveal(event.target);
+        };
+        row.onfocusout = () => focused = false;
+        row.onpointerenter = event => hovering = event.pointerType === "mouse";
+        row.onpointerleave = () => hovering = false;
+        row.ondragstart = event => event.preventDefault();
+        row.onpointerdown = event => {
+            if (!event.isPrimary || event.button !== 0) return;
+            touch = event.pointerType !== "mouse";
+            dragging = false;
+            velocity = 0;
+            down = event.pointerId;
+            lastX = event.clientX;
+            lastTime = event.timeStamp;
+        };
+        row.onpointermove = event => {
+            if (down !== event.pointerId) return;
+            const delta = lastX - event.clientX;
+            if (!dragging && Math.abs(delta) < 8) return;
+            dragging = true;
+            row.setPointerCapture(down);
+            move(delta);
+            velocity = Math.max(-2.6, Math.min(2.6, delta / Math.max(8, event.timeStamp - lastTime)));
+            lastTime = event.timeStamp;
+            lastX = event.clientX;
+        };
+        row.onpointerup = row.onpointercancel = event => {
+            if (down !== event.pointerId) return;
+            down = null;
+            if (paused || event.timeStamp - lastTime > 60) velocity = 0;
+        };
+        function close() {
+            expanded?.classList.remove("expanded");
+            expanded?.dispatchEvent(new Event("expandedchange"));
+            expanded = null;
+        }
+        document.addEventListener("pointerdown", event => {
+            if (!expanded?.contains(event.target)) close();
+        });
+        row.onkeydown = event => { if (event.key === "Escape") close(); };
+        row.onclick = event => {
+            if (dragging && event.detail) {
+                event.preventDefault();
+                dragging = false;
+                return;
+            }
+            const card = event.target.closest("a");
+            if (touch && event.detail && card && card !== expanded) {
+                event.preventDefault();
+                expanded = card;
+                card.classList.add("expanded");
+                card.dispatchEvent(new Event("expandedchange"));
+                reveal(card);
+            }
+        };
+    }
+
+    function setPaused(value) {
+        paused = value;
+        setVideoPause(value);
+        document.querySelector(".home-intro").classList.toggle("paused", paused);
+        toggle.querySelector("path").setAttribute("d", paused ? "M3 1L15 8 3 15Z" : "M3 2h3v12H3zm7 0h3v12h-3z");
+        toggle.querySelector("span").textContent = paused ? "Resume" : "Pause";
+        toggle.setAttribute("aria-label", paused ? "Resume animations" : "Pause animations");
+        update();
+    }
+    document.querySelectorAll(".home-showcase-marquee-row").forEach(setup);
+    document.addEventListener("visibilitychange", update);
+    reduced.addEventListener("change", () => setPaused(reduced.matches));
+    toggle.hidden = false;
+    toggle.onclick = () => setPaused(!paused);
+    setPaused(paused);
+})();

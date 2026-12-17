@@ -4,6 +4,7 @@ export function setupGalleryVideos(onRenderPressure) {
     const connection = navigator.connection || navigator.mozConnection || navigator.webkitConnection;
     const reducedData = matchMedia("(prefers-reduced-data: reduce)");
     const reducedMotion = matchMedia("(prefers-reduced-motion: reduce)");
+    const marquee = !!document.querySelector(".home-showcase-marquee");
     const visible = new Map();
     const active = new Set();
     const retained = new Set();
@@ -20,8 +21,13 @@ export function setupGalleryVideos(onRenderPressure) {
         const postersOnly = navigator.onLine === false || reducedData.matches || connection?.saveData ||
             type === "slow-2g" || type === "2g";
 
-        // These are starting points, not permanent caps. Some browsers omit the hints.
-        const capable = navigator.hardwareConcurrency >= 4 && navigator.deviceMemory >= 4 && type === "4g";
+        // The marquee has downscaled previews. Don't make browsers without
+        // memory or network hints wait for a hover to start each visible clip.
+        // Keep the more conservative defaults for the full-size galleries.
+        const memory = navigator.deviceMemory;
+        const capable = navigator.hardwareConcurrency >= 4 &&
+            (memory >= 4 || (marquee && memory == null)) &&
+            (type === "4g" || (marquee && !type));
         const startLimit = connectionIsSlow() ? 1 : capable ? Infinity : 2;
         // Browsers also send change events for small RTT and bandwidth fluctuations.
         if (blocked === postersOnly && initialLimit === startLimit) return;
@@ -228,7 +234,10 @@ export function setupGalleryVideos(onRenderPressure) {
     }
 
     function connectionIsSlow() {
-        return connection?.effectiveType === "3g" || (connection?.downlink > 0 && connection.downlink < 1.5);
+        // A 4g estimate can fluctuate around 1.5 Mbps even on a fast link.
+        // Avoid repeatedly tearing down the entire marquee as it crosses that mark.
+        const threshold = marquee && connection?.effectiveType === "4g" ? 1 : 1.5;
+        return connection?.effectiveType === "3g" || (connection?.downlink > 0 && connection.downlink < threshold);
     }
 
     const observer = new IntersectionObserver(entries => {
@@ -243,11 +252,11 @@ export function setupGalleryVideos(onRenderPressure) {
                 // Only bridge vertical exits of buffered marquee clips on fast devices.
                 if (boundingClientRect.bottom <= 0 && active.has(target) && target.readyState === 4 &&
                     !compact && limit === Infinity && navigator.hardwareConcurrency >= 8 &&
-                    navigator.deviceMemory >= 8 && target.closest(".home-showcase-marquee-row")) {
-                    target.exitTimer = setTimeout(() => {
-                        target.exitTimer = null;
-                        rank();
-                    }, 2200);
+                    (navigator.deviceMemory == null || navigator.deviceMemory >= 8) && marquee) {
+                    // Wide desktops can have a dozen decoders to restart. Use
+                    // more of the existing retention window for live playback.
+                    const wide = matchMedia("(min-width: 1920px)").matches;
+                    target.exitTimer = setTimeout(() => stop(target, wide), wide ? 5500 : 2200);
                 }
             }
         }

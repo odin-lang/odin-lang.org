@@ -25,46 +25,32 @@
     height: 540px;
     width: 100%;
     overflow: hidden;
-    opacity: .38;
     pointer-events: none;
-    mask-image: linear-gradient(90deg, #000, transparent 27%, #0006 41%, #0003 47%, transparent 53% 65%, #000),
-                linear-gradient(#000 76%, #000e 82%, #0006 92%, #0001 98%, transparent);
-    mask-composite: intersect;
 }
-.home-waves span {
-    position: absolute;
-    inset: -10% 0;
-    animation: wave-drift 10.5s ease-in-out infinite alternate;
-}
-.home-waves span + span { animation-duration: 13s; animation-direction: alternate-reverse; }
-/* Independently flex the curves without repainting individual SVG paths. */
-.home-waves span::before {
+/* Move the artwork and its fades together, avoiding a mask over moving layers. */
+.home-waves::before {
     content: "";
     position: absolute;
-    inset: 0;
-    background: var(--wave-left) center / 100% 100% no-repeat;
-    animation: wave-flex 7s ease-in-out infinite alternate;
-}
-.home-waves span + span::before {
-    background-image: var(--wave-right);
-    animation-duration: 9s;
-    animation-direction: alternate-reverse;
-}
-@keyframes wave-flex {
-    from { transform: scaleY(.94) skewY(-.8deg); }
-    to { transform: scaleY(1.06) skewY(.8deg); }
+    inset: -10% -5%;
+    opacity: .38;
+    background-image: var(--wave-left), var(--wave-right);
+    background-size: 100% 100%;
+    background-repeat: no-repeat;
+    mask-image: linear-gradient(90deg, #000, transparent 29%, #0006 42%, #0003 47%, transparent 53% 64%, #000),
+                linear-gradient(#000 70%, transparent 87%);
+    mask-composite: intersect;
+    animation: wave-drift 10.5s ease-in-out infinite alternate;
 }
 @keyframes wave-drift {
-    from { transform: translate(-24px, -16px) rotate(-1deg) scaleX(1.1); }
-    to { transform: translate(24px, 16px) rotate(1deg) scaleX(1.1); }
+    from { transform: translate(-24px, -16px) scaleY(.94) skewY(-.8deg); }
+    to { transform: translate(24px, 16px) scaleY(1.06) skewY(.8deg); }
 }
 @keyframes phone-drift {
     from { transform: translate(-8px, -6px); }
     to { transform: translate(8px, 6px); }
 }
-.home-waves.simple span::before,
-.home-waves.offscreen span, .home-waves.offscreen span::before,
-.paused .home-waves span, .paused .home-waves span::before { animation-play-state: paused; }
+.home-waves:is(.simple, .scrolling, .offscreen)::before,
+.paused .home-waves::before { animation-play-state: paused; }
 
 #home-hero-header { grid-column: 2; position: relative; }
 #home-hero-header h1 { margin: 0 0 32px; line-height: 1; }
@@ -396,15 +382,15 @@ body.dark-mode {
     .home-signals .signals-narrow { display: block; }
 }
 @media (max-width: 600px) {
-    .home-waves {
-        height: 254px;
+    .home-waves { height: 254px; }
+    .home-waves::before {
+        inset: -10%;
+        background-image: var(--wave-mobile);
+        animation: phone-drift 12s ease-in-out infinite alternate;
         opacity: .45;
         mask-image: linear-gradient(90deg, #000, transparent 27% 73%, #000);
         mask-composite: add;
     }
-    .home-waves span { inset: -10%; animation-name: phone-drift; animation-duration: 12s; }
-    .home-waves span::before { background-image: var(--wave-mobile); }
-    .home-waves span + span { display: none; }
     #home-hero-header p { max-width: 340px; }
     #home-hero-header .btn { padding: 11px 12px; font-size: 14px; }
     #example .code-tab { font-size: 12px; padding: 5px 7px; }
@@ -433,6 +419,6 @@ body.dark-mode {
     #users .showcase-marquee-card { width: 90vw; height: 315px; }
 }
 @media (prefers-reduced-motion: reduce) {
-    .home-waves span, .home-waves span::before { animation: none; }
+    .home-waves::before { animation: none; }
     .home-header .odin-menu, .home-header.show-brand .navbar-brand { transition: none; }
 }

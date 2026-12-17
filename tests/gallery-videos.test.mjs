@@ -4,8 +4,11 @@ import assert from "node:assert/strict";
 import { setupGalleryVideos } from "../themes/odin/static/js/gallery-videos.js";
 
 // A controllable media clock lets us test stalls independently of page frame rate.
-function simulate(t, { type = "4g", cores = 8, memory = 8, saveData = false, reduced = false } = {}) {
-    const connection = Object.assign(new EventTarget(), { effectiveType: type, saveData });
+function simulate(t, {
+    type = "4g", cores = 8, memory = 8, saveData = false, reduced = false,
+    downlink, marquee = true, wide = false
+} = {}) {
+    const connection = Object.assign(new EventTarget(), { effectiveType: type, saveData, downlink });
     const preference = Object.assign(new EventTarget(), { matches: reduced });
     const videos = Array.from({ length: 4 }, (_, i) => Object.assign(new EventTarget(), {
         dataset: { original: "full" + i },
@@ -24,10 +27,14 @@ function simulate(t, { type = "4g", cores = 8, memory = 8, saveData = false, red
     }));
     let now = 1, notify, frame;
     const globals = {
-        document: Object.assign(new EventTarget(), { querySelectorAll: () => videos }),
+        document: Object.assign(new EventTarget(), {
+            querySelectorAll: () => videos,
+            querySelector: selector => marquee && selector === ".home-showcase-marquee" ? {} : null
+        }),
         navigator: { connection, deviceMemory: memory, hardwareConcurrency: cores },
         performance: { now: () => now },
-        matchMedia: query => query.includes("data") ? preference : new EventTarget(),
+        matchMedia: query => query.includes("data") ? preference :
+            Object.assign(new EventTarget(), { matches: wide && query.includes("min-width") }),
         addEventListener() {},
         IntersectionObserver: class {
             constructor(callback) { notify = callback; }
@@ -73,6 +80,26 @@ function simulate(t, { type = "4g", cores = 8, memory = 8, saveData = false, red
     return { videos, sources, advance, change, refresh, exit, pause, renderPressure };
 }
 
+test("all visible previews start without hover when memory and network hints are missing", t => {
+    const env = simulate(t, { type: null, memory: null });
+    assert.deepEqual(env.sources(), Array(4).fill("384"));
+    assert.ok(env.videos.every(v => v.starts === 1));
+});
+
+test("fluctuating 4g estimates don't restart the marquee", t => {
+    const env = simulate(t, { downlink: 1.35 });
+    assert.deepEqual(env.sources(), Array(4).fill("384"));
+    env.change({ downlink: 1.6 });
+    env.change({ downlink: 1.4 });
+    assert.ok(env.videos.every(v => v.starts === 1));
+    assert.deepEqual(env.change({ downlink: 0.55 }), ["256"]);
+});
+
+test("full-size galleries still start conservatively without hints", t => {
+    const env = simulate(t, { type: null, memory: null, marquee: false });
+    assert.deepEqual(env.sources(), ["256", "256"]);
+});
+
 test("a quick return to the marquee avoids restarting buffered decoders", t => {
     t.mock.timers.enable({ apis: ["setTimeout"] });
     const env = simulate(t);
@@ -88,16 +115,36 @@ test("a quick return to the marquee avoids restarting buffered decoders", t => {
     assert.deepEqual(env.sources(), []);
 });
 
-test("horizontal exits, unbuffered clips and gallery pages pause immediately", t => {
+test("wide desktops keep buffered rows warm briefly without extending retention", t => {
+    t.mock.timers.enable({ apis: ["setTimeout"] });
+    const env = simulate(t, { type: null, memory: null, wide: true });
+    env.exit();
+    t.mock.timers.tick(5000);
+    env.refresh();
+    assert.ok(env.videos.every(v => !v.paused && v.starts === 1));
+    env.exit();
+    t.mock.timers.tick(5700);
+    assert.deepEqual(env.sources(), []);
+    env.refresh();
+    assert.ok(env.videos.every(v => !v.paused && v.starts === 2));
+});
+
+test("full-size gallery pages pause immediately on exit", t => {
+    t.mock.timers.enable({ apis: ["setTimeout"] });
+    const env = simulate(t, { marquee: false });
+    env.exit();
+    assert.ok(env.videos.every(v => v.paused));
+});
+
+test("horizontal exits and unbuffered clips pause immediately", t => {
     t.mock.timers.enable({ apis: ["setTimeout"] });
     const env = simulate(t);
     env.exit(400);
     assert.ok(env.videos.every(v => v.paused));
     env.refresh();
     env.videos[0].readyState = 3;
-    env.videos[1].closest = () => null;
     env.exit();
-    assert.deepEqual(env.videos.map(v => v.paused), [true, true, false, false]);
+    assert.deepEqual(env.videos.map(v => v.paused), [true, false, false, false]);
     env.pause(true);
     assert.ok(env.videos.every(v => v.paused));
     env.pause(false);

@@ -6,7 +6,7 @@ import { setupGalleryVideos } from "../themes/odin/static/js/gallery-videos.js";
 // A controllable media clock lets us test stalls independently of page frame rate.
 function simulate(t, {
     type = "4g", cores = 8, memory = 8, saveData = false, reduced = false,
-    downlink, marquee = true, wide = false
+    downlink, marquee = true, wide = false, isScrolling
 } = {}) {
     const connection = Object.assign(new EventTarget(), { effectiveType: type, saveData, downlink });
     const preference = Object.assign(new EventTarget(), { matches: reduced });
@@ -52,7 +52,7 @@ function simulate(t, {
         });
     }
     const renderPressure = [];
-    const pause = setupGalleryVideos(busy => renderPressure.push(busy));
+    const pause = setupGalleryVideos(busy => renderPressure.push(busy), isScrolling);
     const refresh = () => notify(videos.map(target => ({ target, intersectionRatio: 1 })));
     const exit = (bottom = 0) => notify(videos.map(target => ({
         target, intersectionRatio: 0, boundingClientRect: { bottom }
@@ -204,6 +204,30 @@ test("ease decorative motion at 30 fps while keeping every video running", t => 
     const env = simulate(t);
     assert.deepEqual(env.advance(6500, { interval: 33 }), Array(4).fill("384"));
     assert.deepEqual(env.renderPressure, [true, true, true]);
+});
+
+test("a constrained marquee waits for headroom before adding streams", t => {
+    const env = simulate(t, { memory: 2 });
+    assert.deepEqual(env.advance(12000, { interval: 33 }), ["256", "256"]);
+    assert.equal(env.advance(6300).length, 3);
+});
+
+test("vertical scrolling defers additional streams and upgrades without stopping playback", t => {
+    let scrolling = true;
+    const env = simulate(t, { memory: 2, isScrolling: () => scrolling });
+    assert.deepEqual(env.advance(12500), ["256", "256"]);
+    scrolling = false;
+    assert.equal(env.advance(6300).length, 4);
+    scrolling = true;
+    assert.deepEqual(env.advance(12500), Array(4).fill("256"));
+    assert.ok(env.videos.every(v => !v.paused && v.starts === 1));
+    scrolling = false;
+    assert.equal(env.advance(2100)[0], "384");
+});
+
+test("decoder overload still triggers backoff while scrolling", t => {
+    const env = simulate(t, { isScrolling: () => true });
+    assert.ok(env.advance(6500, { drop: true }).includes("256"));
 });
 
 test("ease decorative motion before cutting playback and wait for smooth recovery", t => {

@@ -1,6 +1,6 @@
 // The marquee and both galleries share one playback budget per page.
 // No video URL is attached to a media element until it wins a slot.
-export function setupGalleryVideos(onRenderPressure) {
+export function setupGalleryVideos(onRenderPressure, isScrolling = () => false) {
     const connection = navigator.connection || navigator.mozConnection || navigator.webkitConnection;
     const reducedData = matchMedia("(prefers-reduced-data: reduce)");
     const reducedMotion = matchMedia("(prefers-reduced-motion: reduce)");
@@ -177,21 +177,26 @@ export function setupGalleryVideos(onRenderPressure) {
         const stalled = troubled.length;
         const overloaded = slow > frames * .18 || (total >= 30 && dropped > total * .08);
         const bad = overloaded || stalled > 0;
+        const frameMs = (now - since) / frames;
         const good = slow < frames * .05 && (!total || dropped < total * .025);
         // Back off decorative effects before cutting video quality. Network
         // stalls alone don't indicate that rendering is expensive.
-        const frameMs = (now - since) / frames;
         smoothWindows = good && frameMs < 22 ? smoothWindows + 1 : 0;
         if (overloaded || frameMs > 25 || slow > frames * .05) onRenderPressure?.(true);
         else if (smoothWindows === 3) onRenderPressure?.(false);
         pressure = bad ? pressure + 1 : 0;
-        stable = good && moving && !stalled ? stable + 1 : 0;
+        // Smooth 30 Hz playback can keep its streams, but has little headroom
+        // for additional decoders or a quality switch on the homepage.
+        const headroom = good && (!marquee || frameMs < 25);
+        stable = headroom && moving && !stalled ? stable + 1 : 0;
         frames = slow = 0;
         since = now;
 
+        // Keep responding to stalls and dropped frames while scrolling, but
+        // defer optional source changes and decoder starts until it settles.
         if (!limit) {
             // Periodically try one small clip after overload, even without a network event.
-            if (now >= retryAt && good) {
+            if (now >= retryAt && good && !isScrolling()) {
                 limit = 1;
                 rank();
             }
@@ -216,6 +221,8 @@ export function setupGalleryVideos(onRenderPressure) {
             if (!limit) retryAt = now + 12000;
             resetWindow();
             rank();
+        } else if (isScrolling()) {
+            return;
         } else if (stable >= 2 && active.size >= limit && visible.size > limit) {
             // Prefer another moving card over higher resolution.
             limit++;

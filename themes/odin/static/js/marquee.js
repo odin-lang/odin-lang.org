@@ -4,7 +4,11 @@ import { setupGalleryVideos } from "./gallery-videos.js";
     const toggle = document.getElementById("motion-toggle");
     const reduced = matchMedia("(prefers-reduced-motion: reduce)");
     const waves = document.querySelector(".home-waves");
-    const setVideoPause = setupGalleryVideos(busy => waves.classList.toggle("simple", busy));
+    let scrolling = false, resumeTimer;
+    const setVideoPause = setupGalleryVideos(
+        busy => waves.classList.toggle("simple", busy),
+        () => scrolling
+    );
     const lanes = [];
     let paused = reduced.matches;
 
@@ -17,13 +21,26 @@ import { setupGalleryVideos } from "./gallery-videos.js";
     }
 
     function update() {
-        if (paused || document.hidden || !lanes.some(lane => lane.visible)) {
+        if (paused || scrolling || document.hidden || !lanes.some(lane => lane.visible)) {
             cancelAnimationFrame(request);
             request = previous = 0;
         } else if (!request) {
             request = requestAnimationFrame(frame);
         }
     }
+
+    // Pause automatic motion only. Direct dragging, focus and video playback stay live.
+    function setScrolling(value) {
+        if (scrolling === value) return;
+        scrolling = value;
+        waves.classList.toggle("scrolling", value);
+        update();
+    }
+    addEventListener("scroll", () => {
+        setScrolling(true);
+        clearTimeout(resumeTimer);
+        resumeTimer = setTimeout(() => setScrolling(false), 160);
+    }, { passive: true });
 
     const laneObserver = new IntersectionObserver(entries => {
         for (const entry of entries) entry.target.lane.visible = entry.isIntersecting;

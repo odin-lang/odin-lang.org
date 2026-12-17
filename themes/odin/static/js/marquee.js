@@ -49,7 +49,7 @@ import { setupGalleryVideos } from "./gallery-videos.js";
 
     function setup(row) {
         const groups = row.querySelectorAll(".home-showcase-marquee-group");
-        let span, offset, down, expanded;
+        let span, offset, down, expanded, ignoredEdge;
         let hovering = false, focused = false, dragging = false, touch = false;
         let steering = 0, velocity = 0, lastX = 0, lastTime = 0;
 
@@ -84,9 +84,18 @@ import { setupGalleryVideos } from "./gallery-videos.js";
         lanes.push(row.lane);
         laneObserver.observe(row);
 
-        for (const edge of row.parentElement.querySelectorAll(".home-showcase-marquee-edge")) {
-            edge.onpointerenter = () => steering = edge.classList.contains("home-showcase-marquee-edge--left") ? -1 : 1;
-            edge.onpointerleave = () => steering = 0;
+        const lane = row.parentElement;
+        lane.onpointerenter = event => hovering = event.pointerType === "mouse";
+        lane.onpointerleave = () => hovering = false;
+        for (const edge of lane.querySelectorAll(".home-showcase-marquee-edge")) {
+            edge.onpointerenter = event => {
+                if (event.pointerType !== "mouse" || event.buttons || down != null || edge === ignoredEdge) return;
+                steering = edge.classList.contains("home-showcase-marquee-edge--left") ? -1 : 1;
+            };
+            edge.onpointerleave = () => {
+                ignoredEdge = null;
+                steering = 0;
+            };
         }
         for (const card of row.querySelectorAll("a")) {
             card.addEventListener("pointerenter", event => {
@@ -107,8 +116,6 @@ import { setupGalleryVideos } from "./gallery-videos.js";
             if (focused) reveal(event.target);
         };
         row.onfocusout = () => focused = false;
-        row.onpointerenter = event => hovering = event.pointerType === "mouse";
-        row.onpointerleave = () => hovering = false;
         row.ondragstart = event => event.preventDefault();
         row.onpointerdown = event => {
             if (!event.isPrimary || event.button !== 0) return;
@@ -130,11 +137,18 @@ import { setupGalleryVideos } from "./gallery-videos.js";
             lastTime = event.timeStamp;
             lastX = event.clientX;
         };
-        row.onpointerup = row.onpointercancel = event => {
+        // A short drag can leave the row before it captures the pointer.
+        function finish(event) {
             if (down !== event.pointerId) return;
             down = null;
-            if (paused || event.timeStamp - lastTime > 60) velocity = 0;
-        };
+            // Capture can delay the edge's pointerenter until after button-up.
+            // Require a fresh hover before steering and discard momentum here.
+            ignoredEdge = touch ? null : document.elementFromPoint(event.clientX, event.clientY)
+                ?.closest(".home-showcase-marquee-edge");
+            if (ignoredEdge || paused || event.type === "pointercancel" || event.timeStamp - lastTime > 60) velocity = 0;
+        }
+        addEventListener("pointerup", finish, true);
+        addEventListener("pointercancel", finish, true);
         function close() {
             expanded?.classList.remove("expanded");
             expanded?.dispatchEvent(new Event("expandedchange"));

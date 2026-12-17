@@ -6,7 +6,7 @@ import { setupGalleryVideos } from "../themes/odin/static/js/gallery-videos.js";
 // A controllable media clock lets us test stalls independently of page frame rate.
 function simulate(t, {
     type = "4g", cores = 8, memory = 8, saveData = false, reduced = false,
-    downlink, marquee = true, wide = false, isScrolling
+    downlink, marquee = true, wide = false, isScrolling, isGliding, initialCount = 4
 } = {}) {
     const connection = Object.assign(new EventTarget(), { effectiveType: type, saveData, downlink });
     const preference = Object.assign(new EventTarget(), { matches: reduced });
@@ -14,7 +14,7 @@ function simulate(t, {
         dataset: { original: "full" + i },
         parentElement: { classList: { add() {}, remove() {} } },
         card: Object.assign(new EventTarget(), { matches() { return this.selected; } }),
-        closest() { return this.card; },
+        closest() { return this.parentElement.parentElement; },
         hasAttribute(name) { return name === "data-src-256"; },
         getAttribute(name) { return name === "src" ? this.src : name.slice(-3); },
         removeAttribute(name) { delete this[name]; },
@@ -25,6 +25,13 @@ function simulate(t, {
         pause() { this.paused = true; },
         load() {}
     }));
+    for (const video of videos) {
+        const media = video.parentElement;
+        media.parentElement = video.card;
+        media.video = video;
+        video.card.firstChild = media;
+        video.card.querySelector = function () { return this.firstChild.video; };
+    }
     let now = 1, notify, frame;
     const globals = {
         document: Object.assign(new EventTarget(), {
@@ -52,12 +59,12 @@ function simulate(t, {
         });
     }
     const renderPressure = [];
-    const pause = setupGalleryVideos(busy => renderPressure.push(busy), isScrolling);
+    const pause = setupGalleryVideos(busy => renderPressure.push(busy), isScrolling, isGliding);
     const refresh = () => notify(videos.map(target => ({ target, intersectionRatio: 1 })));
     const exit = (bottom = 0) => notify(videos.map(target => ({
         target, intersectionRatio: 0, boundingClientRect: { bottom }
     })));
-    refresh();
+    notify(videos.slice(0, initialCount).map(target => ({ target, intersectionRatio: 1 })));
     const sources = () => videos.map(v => v.src).filter(Boolean);
     function advance(ms, { interval = 16, stalled = false, drop = false } = {}) {
         const end = now + ms;
@@ -77,8 +84,81 @@ function simulate(t, {
         connection.dispatchEvent(new Event("change"));
         return sources();
     }
-    return { videos, sources, advance, change, refresh, exit, pause, renderPressure };
+    return { videos, sources, advance, change, refresh, exit, pause, renderPressure, notify, sampling: () => !!frame };
 }
+
+for (const [gliding, supported] of [[true, true], [true, false], [false, true]]) {
+    test(`loop playback with glide=${gliding} and moveBefore=${supported}`, t => {
+        t.mock.timers.enable({ apis: ["setTimeout"] });
+        const env = simulate(t, { initialCount: 1, isGliding: () => gliding });
+        const [playing, duplicate, other] = env.videos;
+        duplicate.dataset.original = playing.dataset.original;
+        if (supported) {
+            for (const v of env.videos) {
+                v.card.moveBefore = function (media) {
+                    media.parentElement = this;
+                    this.firstChild = media;
+                };
+            }
+        }
+        env.advance(1000);
+        // The incoming copy can be reported before the outgoing one.
+        env.notify([
+            { target: duplicate, intersectionRatio: 1 },
+            { target: other, intersectionRatio: 1 },
+            { target: playing, intersectionRatio: 0, boundingClientRect: { bottom: 300 } },
+        ]);
+        const reused = gliding && supported;
+        assert.equal(playing.starts, 1);
+        assert.equal(playing.paused, !reused);
+        assert.equal(duplicate.starts, reused ? 0 : 1);
+        assert.equal(other.starts, 1);
+        duplicate.card.selected = true;
+        duplicate.card.dispatchEvent(new Event("focus"));
+        assert.equal(playing.priority, reused);
+        assert.equal(duplicate.priority, !reused);
+        t.mock.timers.tick(4000);
+        assert.equal(env.sources().length, 2);
+    });
+}
+
+test("smooth desktop motion samples fewer frames but still detects decoder overload", t => {
+    t.mock.timers.enable({ apis: ["setTimeout"] });
+    const env = simulate(t, { isGliding: () => true });
+    env.advance(4050);
+    assert.equal(env.sampling(), false);
+    env.refresh();
+    assert.equal(env.sampling(), false);
+    env.advance(1500, { drop: true });
+    t.mock.timers.tick(1500);
+    assert.equal(env.sampling(), true);
+    env.advance(600);
+    assert.deepEqual(env.renderPressure, [true]);
+    assert.equal(env.sampling(), true);
+    assert.ok(env.advance(2100, { drop: true }).includes("256"));
+});
+
+test("pausing cancels a pending desktop sample and resuming starts a fresh window", t => {
+    t.mock.timers.enable({ apis: ["setTimeout"] });
+    const env = simulate(t, { isGliding: () => true });
+    env.advance(4050);
+    assert.equal(env.sampling(), false);
+    env.pause(true);
+    t.mock.timers.tick(2000);
+    assert.equal(env.sampling(), false);
+    env.pause(false);
+    assert.equal(env.sampling(), true);
+    env.advance(2300);
+    assert.ok(!env.renderPressure.includes(true));
+});
+
+test("ordinary scrolling keeps continuous feedback even when smooth", t => {
+    const env = simulate(t, { isGliding: () => false });
+    env.advance(4050);
+    assert.equal(env.sampling(), true);
+    env.advance(2100, { interval: 55 });
+    assert.deepEqual(env.renderPressure, [true]);
+});
 
 test("all visible previews start without hover when memory and network hints are missing", t => {
     const env = simulate(t, { type: null, memory: null });

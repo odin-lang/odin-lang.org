@@ -1,6 +1,6 @@
 // The marquee and both galleries share one playback budget per page.
 // No video URL is attached to a media element until it wins a slot.
-export function setupGalleryVideos(onRenderPressure, isScrolling = () => false) {
+export function setupGalleryVideos(onRenderPressure, isScrolling = () => false, isGliding = () => false) {
     const connection = navigator.connection || navigator.mozConnection || navigator.webkitConnection;
     const reducedData = matchMedia("(prefers-reduced-data: reduce)");
     const reducedMotion = matchMedia("(prefers-reduced-motion: reduce)");
@@ -14,7 +14,7 @@ export function setupGalleryVideos(onRenderPressure, isScrolling = () => false) 
     let blocked, compact, limit, initialLimit;
     let request = 0, previous = 0, since = 0, frames = 0, slow = 0;
     let pressure = 0, stable = 0, retryAt = 0, upgradeAt = 0;
-    let smoothWindows = 0;
+    let smoothWindows = 0, wake = 0, frameStart = 0;
 
     function configure() {
         const type = connection?.effectiveType;
@@ -120,9 +120,10 @@ export function setupGalleryVideos(onRenderPressure, isScrolling = () => false) 
 
         if (!candidates.length) {
             cancelAnimationFrame(request);
-            request = 0;
+            clearTimeout(wake);
+            request = wake = 0;
             resetWindow();
-        } else if (!request) {
+        } else if (!request && !wake) {
             request = requestAnimationFrame(sample);
         }
     }
@@ -140,6 +141,7 @@ export function setupGalleryVideos(onRenderPressure, isScrolling = () => false) 
     function sample(now) {
         request = requestAnimationFrame(sample);
         if (!since) since = now;
+        if (!frames) frameStart = previous || now;
         if (previous && now - previous > 40) slow++;
         previous = now;
         frames++;
@@ -184,7 +186,7 @@ export function setupGalleryVideos(onRenderPressure, isScrolling = () => false) 
         // Network stalls belong to individual clips. Two different slow
         // downloads should never cause healthy previews to be reloaded.
         const bad = overloaded || (!marquee && stalled > 0);
-        const frameMs = (now - since) / frames;
+        const frameMs = (now - frameStart) / frames;
         const good = slow < frames * .05 && (!total || dropped < total * .025);
         // Back off decorative effects before cutting video quality. Network
         // stalls alone don't indicate that rendering is expensive.
@@ -198,6 +200,17 @@ export function setupGalleryVideos(onRenderPressure, isScrolling = () => false) 
         stable = headroom && moving && !stalled ? stable + 1 : 0;
         frames = slow = 0;
         since = now;
+
+        // During smooth desktop autoplay, sample page cadence for the last
+        // half second. Decoder and stall checks still cover the full two seconds.
+        if (stable >= 2 && smoothWindows >= 2 && moving === active.size && isGliding()) {
+            cancelAnimationFrame(request);
+            request = previous = 0;
+            wake = setTimeout(() => {
+                wake = 0;
+                request = requestAnimationFrame(sample);
+            }, 1500);
+        }
 
         // Keep responding to stalls and dropped frames while scrolling, but
         // defer optional source changes and decoder starts until it settles.
@@ -260,6 +273,28 @@ export function setupGalleryVideos(onRenderPressure, isScrolling = () => false) 
         return connection?.effectiveType === "3g" || (connection?.downlink > 0 && connection.downlink < threshold);
     }
 
+    // The track wraps from the duplicate cards to the originals. Exchange
+    // matching media wrappers so the playing video and its poster stay intact.
+    function reusePreviews(entries) {
+        for (const { target, intersectionRatio } of entries) {
+            if (!intersectionRatio || active.has(target)) continue;
+            const incoming = target.parentElement;
+            const card = incoming.parentElement;
+            if (!card.moveBefore) continue;
+            for (const playing of active) {
+                if (visible.has(playing) || playing.exitTimer || playing.dataset.original !== target.dataset.original) continue;
+                const outgoing = playing.parentElement;
+                outgoing.parentElement.moveBefore(incoming, outgoing);
+                card.moveBefore(outgoing, card.firstChild);
+                playing.priority = target.priority;
+                target.priority = false;
+                visible.delete(target);
+                visible.set(playing, intersectionRatio);
+                break;
+            }
+        }
+    }
+
     const observer = new IntersectionObserver(entries => {
         for (const { target, intersectionRatio, boundingClientRect } of entries) {
             clearTimeout(target.exitTimer);
@@ -280,6 +315,7 @@ export function setupGalleryVideos(onRenderPressure, isScrolling = () => false) 
                 }
             }
         }
+        if (marquee && isGliding()) reusePreviews(entries);
         rank();
     }, { threshold: [0, .01, .25, .5, .75, 1] });
 
@@ -288,7 +324,9 @@ export function setupGalleryVideos(onRenderPressure, isScrolling = () => false) 
         video.priority = false;
         video.stalled = false;
         function prioritize() {
-            video.priority = card.matches(":hover, :focus, .expanded");
+            // A wrap may have moved a different video into this card.
+            const preview = card.querySelector("[data-gallery-video]");
+            preview.priority = card.matches(":hover, :focus, .expanded");
             rank();
         }
         for (const event of ["pointerenter", "pointerleave", "focus", "blur", "expandedchange"]) {

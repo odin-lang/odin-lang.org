@@ -4,6 +4,7 @@ theme = "odin"
 
 [params]
 slogan = "Fall in love with programming, all over again."
+description = "A data-oriented programming language for modern systems."
 
 twitter = "@odinlang"
 

@@ -1,0 +1,24 @@
+package main
+
+import "core:fmt"
+
+import http "core:http/server"
+
+main :: proc() {
+	r: http.Router
+	http.route_get(&r, "/:name", hellope_handler)
+
+	s := http.server_make({
+		address  = http.IP4_Loopback,
+		port     = 8080,
+		handlers = {http.router(&r)},
+	})
+
+	err := http.listen_and_serve(&s)
+	if err != nil { fmt.eprintln(err) }
+}
+
+hellope_handler :: proc(ctx: ^http.Ctx) {
+	name := http.route_param(ctx, "name")
+	http.respond_plain(ctx, fmt.tprintfln("Hellope %s!", name))
+}

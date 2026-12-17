@@ -273,6 +273,28 @@ export function setupGalleryVideos(onRenderPressure, isScrolling = () => false, 
         return connection?.effectiveType === "3g" || (connection?.downlink > 0 && connection.downlink < threshold);
     }
 
+    // The track wraps from the duplicate cards to the originals. Exchange
+    // matching media wrappers so the playing video and its poster stay intact.
+    function reusePreviews(entries) {
+        for (const { target, intersectionRatio } of entries) {
+            if (!intersectionRatio || active.has(target)) continue;
+            const incoming = target.parentElement;
+            const card = incoming.parentElement;
+            if (!card.moveBefore) continue;
+            for (const playing of active) {
+                if (visible.has(playing) || playing.exitTimer || playing.dataset.original !== target.dataset.original) continue;
+                const outgoing = playing.parentElement;
+                outgoing.parentElement.moveBefore(incoming, outgoing);
+                card.moveBefore(outgoing, card.firstChild);
+                playing.priority = target.priority;
+                target.priority = false;
+                visible.delete(target);
+                visible.set(playing, intersectionRatio);
+                break;
+            }
+        }
+    }
+
     const observer = new IntersectionObserver(entries => {
         for (const { target, intersectionRatio, boundingClientRect } of entries) {
             clearTimeout(target.exitTimer);
@@ -293,6 +315,7 @@ export function setupGalleryVideos(onRenderPressure, isScrolling = () => false, 
                 }
             }
         }
+        if (marquee && isGliding()) reusePreviews(entries);
         rank();
     }, { threshold: [0, .01, .25, .5, .75, 1] });
 
@@ -301,7 +324,9 @@ export function setupGalleryVideos(onRenderPressure, isScrolling = () => false, 
         video.priority = false;
         video.stalled = false;
         function prioritize() {
-            video.priority = card.matches(":hover, :focus, .expanded");
+            // A wrap may have moved a different video into this card.
+            const preview = card.querySelector("[data-gallery-video]");
+            preview.priority = card.matches(":hover, :focus, .expanded");
             rank();
         }
         for (const event of ["pointerenter", "pointerleave", "focus", "blur", "expandedchange"]) {

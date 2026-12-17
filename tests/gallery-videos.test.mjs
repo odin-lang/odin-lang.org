@@ -6,7 +6,7 @@ import { setupGalleryVideos } from "../themes/odin/static/js/gallery-videos.js";
 // A controllable media clock lets us test stalls independently of page frame rate.
 function simulate(t, {
     type = "4g", cores = 8, memory = 8, saveData = false, reduced = false,
-    downlink, marquee = true, wide = false, isScrolling
+    downlink, marquee = true, wide = false, isScrolling, isGliding
 } = {}) {
     const connection = Object.assign(new EventTarget(), { effectiveType: type, saveData, downlink });
     const preference = Object.assign(new EventTarget(), { matches: reduced });
@@ -52,7 +52,7 @@ function simulate(t, {
         });
     }
     const renderPressure = [];
-    const pause = setupGalleryVideos(busy => renderPressure.push(busy), isScrolling);
+    const pause = setupGalleryVideos(busy => renderPressure.push(busy), isScrolling, isGliding);
     const refresh = () => notify(videos.map(target => ({ target, intersectionRatio: 1 })));
     const exit = (bottom = 0) => notify(videos.map(target => ({
         target, intersectionRatio: 0, boundingClientRect: { bottom }
@@ -77,8 +77,46 @@ function simulate(t, {
         connection.dispatchEvent(new Event("change"));
         return sources();
     }
-    return { videos, sources, advance, change, refresh, exit, pause, renderPressure };
+    return { videos, sources, advance, change, refresh, exit, pause, renderPressure, sampling: () => !!frame };
 }
+
+test("smooth desktop motion samples fewer frames but still detects decoder overload", t => {
+    t.mock.timers.enable({ apis: ["setTimeout"] });
+    const env = simulate(t, { isGliding: () => true });
+    env.advance(4050);
+    assert.equal(env.sampling(), false);
+    env.refresh();
+    assert.equal(env.sampling(), false);
+    env.advance(1500, { drop: true });
+    t.mock.timers.tick(1500);
+    assert.equal(env.sampling(), true);
+    env.advance(600);
+    assert.deepEqual(env.renderPressure, [true]);
+    assert.equal(env.sampling(), true);
+    assert.ok(env.advance(2100, { drop: true }).includes("256"));
+});
+
+test("pausing cancels a pending desktop sample and resuming starts a fresh window", t => {
+    t.mock.timers.enable({ apis: ["setTimeout"] });
+    const env = simulate(t, { isGliding: () => true });
+    env.advance(4050);
+    assert.equal(env.sampling(), false);
+    env.pause(true);
+    t.mock.timers.tick(2000);
+    assert.equal(env.sampling(), false);
+    env.pause(false);
+    assert.equal(env.sampling(), true);
+    env.advance(2300);
+    assert.ok(!env.renderPressure.includes(true));
+});
+
+test("ordinary scrolling keeps continuous feedback even when smooth", t => {
+    const env = simulate(t, { isGliding: () => false });
+    env.advance(4050);
+    assert.equal(env.sampling(), true);
+    env.advance(2100, { interval: 55 });
+    assert.deepEqual(env.renderPressure, [true]);
+});
 
 test("all visible previews start without hover when memory and network hints are missing", t => {
     const env = simulate(t, { type: null, memory: null });

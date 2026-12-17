@@ -13,7 +13,7 @@ showcase_description: A general-purpose, high-speed assembly language compiler a
 showcase_kind: Tools
 showcase_model: Non-commercial
 showcase_platforms: linux,macos
-showcase_preview: /images/showcase/flax.jpg
+showcase_preview: /images/showcase/flax.png
 showcase_preview_type: image
 showcase_logo: true
 ---

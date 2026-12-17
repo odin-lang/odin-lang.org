@@ -4,11 +4,10 @@
   The edge zones sit outside the scrolling row so they stay fixed over the lane.
 */}}
 {{- $projects := .projects -}}
-{{- $direction := .direction | default "forwards" -}}
 {{- $n := len $projects -}}
 {{- if gt $n 0 -}}
 <div class="home-showcase-marquee-lane">
-    <div class="home-showcase-marquee-row home-showcase-marquee-row--{{ $direction }}" role="group" aria-label="{{ .label }}">
+    <div class="home-showcase-marquee-row" role="group" aria-label="{{ .label }}">
         <div class="home-showcase-marquee-track">
             <div class="home-showcase-marquee-group">
                 {{ range $projects }}

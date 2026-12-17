@@ -81,6 +81,7 @@ export function setupGalleryVideos(onRenderPressure, isScrolling = () => false) 
             if (time) video.currentTime = time;
         }
         video.progressAt = performance.now();
+        video.starting = marquee;
         video.stalled = false;
         video.struggling = false;
         video.lastTime = video.currentTime;
@@ -159,11 +160,15 @@ export function setupGalleryVideos(onRenderPressure, isScrolling = () => false) 
                 dropping = count >= 20 && lost > count * .08;
             }
             video.sample = quality;
+            // Allow for queued downloads on wide screens before requesting
+            // a second resolution. Once playing, use the regular stall check.
+            const stallMs = video.starting && !video.compact ? 10000 : 2000;
             if (!video.paused && video.readyState >= 3 && video.currentTime !== video.lastTime) {
+                video.starting = false;
                 video.progressAt = now;
                 moving++;
                 if (video.bufferedLate) troubled.push(video);
-            } else if (now - video.progressAt >= 2000) {
+            } else if (now - video.progressAt >= stallMs) {
                 troubled.push(video);
                 video.parentElement.classList.remove("is-video-ready");
             }
@@ -176,7 +181,9 @@ export function setupGalleryVideos(onRenderPressure, isScrolling = () => false) 
 
         const stalled = troubled.length;
         const overloaded = slow > frames * .18 || (total >= 30 && dropped > total * .08);
-        const bad = overloaded || stalled > 0;
+        // Network stalls belong to individual clips. Two different slow
+        // downloads should never cause healthy previews to be reloaded.
+        const bad = overloaded || (!marquee && stalled > 0);
         const frameMs = (now - since) / frames;
         const good = slow < frames * .05 && (!total || dropped < total * .025);
         // Back off decorative effects before cutting video quality. Network
@@ -229,6 +236,12 @@ export function setupGalleryVideos(onRenderPressure, isScrolling = () => false) 
             stable = 0;
             rank();
         } else if (stable >= 5 && now >= upgradeAt && !connectionIsSlow() && moving === active.size) {
+            // Use headroom for incoming cards. Replacing a playing preview
+            // downloads the same clip twice and flashes its poster.
+            if (marquee) {
+                compact = false;
+                return;
+            }
             // Upgrade one stream at a time, after filling available slots.
             const next = [...active].sort(byPriority).find(v => v.compact &&
                 v.hasAttribute("data-src-256") && !(retryQuality.get(v.dataset.original) > now));
@@ -286,7 +299,11 @@ export function setupGalleryVideos(onRenderPressure, isScrolling = () => false) 
         });
         video.addEventListener("playing", () => {
             if (!active.has(video)) return;
-            if (video.waitingSince !== undefined && performance.now() - video.waitingSince > 500) {
+            if (video.starting) {
+                video.starting = false;
+                video.progressAt = performance.now();
+                video.struggling = false;
+            } else if (video.waitingSince !== undefined && performance.now() - video.waitingSince > 500) {
                 video.bufferedLate = true;
             }
             video.waitingSince = undefined;

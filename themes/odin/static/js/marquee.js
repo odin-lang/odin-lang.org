@@ -49,7 +49,6 @@ import { setupGalleryVideos } from "./gallery-videos.js";
 
     function setup(row) {
         const groups = row.querySelectorAll(".home-showcase-marquee-group");
-        const reverse = row.classList.contains("home-showcase-marquee-row--reverse");
         let span, offset, down, expanded;
         let hovering = false, focused = false, dragging = false, touch = false;
         let steering = 0, velocity = 0, lastX = 0, lastTime = 0;
@@ -60,7 +59,7 @@ import { setupGalleryVideos } from "./gallery-videos.js";
             // Start in the middle so both directions have room for a drag.
             const step = span / groups[0].childElementCount;
             offset = innerWidth <= 600 ? Math.floor(groups[0].childElementCount / 2) * step - (innerWidth - step) / 2
-                : span / 2 + (reverse ? -0.7 : 0.6) * step;
+                : span / 2 + 0.6 * step;
             row.scrollLeft = offset;
         }
         measure();
@@ -79,7 +78,7 @@ import { setupGalleryVideos } from "./gallery-videos.js";
                 else if (Math.abs(velocity) > .025) {
                     move(velocity * ms);
                     velocity *= Math.exp(-ms / 285);
-                } else if (!hovering) move((reverse ? -.024 : .024) * ms);
+                } else if (!hovering) move(.024 * ms);
             }
         };
         lanes.push(row.lane);

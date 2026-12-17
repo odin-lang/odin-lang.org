@@ -24,15 +24,9 @@
             </div>
         </section>
         {{ $showcasePage := site.GetPage "showcase" }}
-        {{ $gamesPage := site.GetPage "games" }}
         {{ $showcaseProjects := slice }}
-        {{ $steamGames := slice }}
         {{ if $showcasePage }}
             {{ $showcaseProjects = $showcasePage.Pages.ByLastmod.Reverse }}
-        {{ end }}
-        {{ if $gamesPage }}
-            {{ $steamGames = where $gamesPage.Pages "Params.game_platform" "Steam" }}
-            {{ $steamGames = $steamGames.ByDate.Reverse }}
         {{ end }}
 
         <section id="users" aria-labelledby="made-with-odin">
@@ -49,8 +43,7 @@
             </div>
             <a class="skip-link d-lg-none" href="#example">Skip to code examples</a>
             <div class="home-showcase-marquee">
-                {{ partial "showcase-marquee-row.html" (dict "projects" $showcaseProjects "direction" "forwards" "label" "Software") }}
-                {{ partial "showcase-marquee-row.html" (dict "projects" $steamGames "direction" "reverse" "label" "Steam games") }}
+                {{ partial "showcase-marquee-row.html" (dict "projects" $showcaseProjects "label" "Software") }}
             </div>
             <div class="container text-center home-shipping">
                 <h2>The data-oriented language for people who ship</h2>

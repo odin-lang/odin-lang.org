@@ -187,8 +187,8 @@ for (const profile of [{ cores: 2 }, { memory: 2 }, { type: null, cores: null, m
         assert.deepEqual(env.sources(), ["256", "256"]);
         assert.equal(env.advance(4200).length, 3);
         assert.equal(env.advance(4200).length, 4);
-        assert.deepEqual(env.advance(10500), ["384", "256", "256", "256"]);
-        assert.deepEqual(env.advance(12500), Array(4).fill("384"));
+        assert.deepEqual(env.advance(23000), Array(4).fill("256"));
+        assert.ok(env.videos.every(v => v.starts === 1));
     });
 }
 
@@ -212,7 +212,7 @@ test("a constrained marquee waits for headroom before adding streams", t => {
     assert.equal(env.advance(6300).length, 3);
 });
 
-test("vertical scrolling defers additional streams and upgrades without stopping playback", t => {
+test("vertical scrolling defers additional streams without stopping playback", t => {
     let scrolling = true;
     const env = simulate(t, { memory: 2, isScrolling: () => scrolling });
     assert.deepEqual(env.advance(12500), ["256", "256"]);
@@ -222,7 +222,7 @@ test("vertical scrolling defers additional streams and upgrades without stopping
     assert.deepEqual(env.advance(12500), Array(4).fill("256"));
     assert.ok(env.videos.every(v => !v.paused && v.starts === 1));
     scrolling = false;
-    assert.equal(env.advance(2100)[0], "384");
+    assert.deepEqual(env.advance(2100), Array(4).fill("256"));
 });
 
 test("decoder overload still triggers backoff while scrolling", t => {
@@ -262,12 +262,54 @@ test("a single decoder dropping frames does not restart healthy clips or immedia
     assert.deepEqual(env.advance(6300), ["384", "256", "384", "384"]);
     env.videos[1].drop = false;
     assert.deepEqual(env.advance(50000), ["384", "256", "384", "384"]);
-    assert.deepEqual(env.advance(13000), Array(4).fill("384"));
-    assert.deepEqual(env.videos.map(v => v.starts), [1, 3, 1, 1]);
+    assert.deepEqual(env.advance(13000), ["384", "256", "384", "384"]);
+    assert.deepEqual(env.videos.map(v => v.starts), [1, 2, 1, 1]);
 });
 
-test("expanded cards get the first slot and quality upgrade", t => {
+test("a cold start followed by one buffering event keeps the original downloads", t => {
+    const env = simulate(t);
+    for (const video of env.videos) video.dispatchEvent(new Event("waiting"));
+    env.advance(1100, { stalled: true });
+    for (const video of env.videos) video.dispatchEvent(new Event("playing"));
+    env.advance(1000);
+    for (const video of env.videos) video.dispatchEvent(new Event("waiting"));
+    env.advance(1100, { stalled: true });
+    for (const video of env.videos) video.dispatchEvent(new Event("playing"));
+    assert.deepEqual(env.advance(3200), Array(4).fill("384"));
+    assert.ok(env.videos.every(v => v.starts === 1));
+});
+
+test("a slow first frame has bounded grace before falling back", t => {
+    const env = simulate(t);
+    assert.deepEqual(env.advance(9200, { stalled: true }), Array(4).fill("384"));
+    assert.deepEqual(env.advance(3500, { stalled: true }), Array(4).fill("256"));
+});
+
+test("buffering on different cards does not downgrade the row", t => {
+    const env = simulate(t);
+    env.advance(2200);
+    for (const video of env.videos) {
+        video.dispatchEvent(new Event("waiting"));
+        env.advance(700);
+        video.dispatchEvent(new Event("playing"));
+        env.advance(1300);
+    }
+    assert.ok(env.videos.every(v => v.starts === 1));
+});
+
+test("headroom improves new admissions without replacing active previews", t => {
+    t.mock.timers.enable({ apis: ["setTimeout"] });
     const env = simulate(t, { cores: 2 });
+    env.advance(20000);
+    assert.deepEqual(env.sources(), Array(4).fill("256"));
+    env.exit(-1);
+    t.mock.timers.tick(4000);
+    env.refresh();
+    assert.deepEqual(env.sources(), Array(4).fill("384"));
+});
+
+test("expanded gallery cards get the first slot and quality upgrade", t => {
+    const env = simulate(t, { cores: 2, marquee: false });
     const card = env.videos[3].card;
     card.selected = true;
     card.dispatchEvent(new Event("expandedchange"));

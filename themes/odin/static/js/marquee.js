@@ -4,12 +4,15 @@ import { setupGalleryVideos } from "./gallery-videos.js";
     const toggle = document.getElementById("motion-toggle");
     const reduced = matchMedia("(prefers-reduced-motion: reduce)");
     const waves = document.querySelector(".home-waves");
+    const desktop = matchMedia("(min-width: 992px) and (hover: hover) and (pointer: fine)");
+    const speed = .024; // CSS pixels per millisecond
+    const lanes = [];
     let scrolling = false, resumeTimer;
     const setVideoPause = setupGalleryVideos(
         busy => waves.classList.toggle("simple", busy),
-        () => scrolling
+        () => scrolling,
+        () => lanes.some(lane => lane.gliding)
     );
-    const lanes = [];
     let paused = reduced.matches;
 
     let request = 0, previous = 0;
@@ -17,11 +20,17 @@ import { setupGalleryVideos } from "./gallery-videos.js";
         const elapsed = previous ? now - previous : 0;
         previous = now;
         for (const lane of lanes) if (lane.visible) lane.advance(Math.min(elapsed, 60));
-        request = requestAnimationFrame(frame);
+        request = 0;
+        update();
     }
 
     function update() {
-        if (paused || scrolling || document.hidden || !lanes.some(lane => lane.visible)) {
+        const enabled = !paused && !scrolling && !document.hidden;
+        let needsFrame = false;
+        for (const lane of lanes) {
+            if (lane.needsFrame(enabled && lane.visible)) needsFrame = true;
+        }
+        if (!needsFrame) {
             cancelAnimationFrame(request);
             request = previous = 0;
         } else if (!request) {
@@ -53,14 +62,43 @@ import { setupGalleryVideos } from "./gallery-videos.js";
         let hovering = false, focused = false, dragging = false, touch = false;
         let steering = 0, velocity = 0, lastX = 0, lastTime = 0;
 
+        const track = row.querySelector(".home-showcase-marquee-track");
+        let glide;
+
+        // Hand the current position back to native scrolling before interaction.
+        function stopGlide() {
+            if (!glide) return;
+            offset = (glide.currentTime * speed) % span;
+            glide.cancel();
+            glide = null;
+            row.scrollLeft = offset;
+        }
+
+        function startGlide() {
+            if (!glide) {
+                glide = track.animate([
+                    { transform: "translateX(0)" },
+                    { transform: `translateX(-${span}px)` },
+                ], { duration: span / speed, iterations: Infinity });
+                glide.currentTime = offset / speed;
+                row.scrollLeft = 0;
+            } else if (glide.playState === "paused") {
+                glide.play();
+            }
+        }
+
         // Measure only on resize. The identical second group makes wrapping seamless.
         function measure() {
-            span = groups[1].offsetLeft - groups[0].offsetLeft;
+            const width = groups[1].offsetLeft - groups[0].offsetLeft;
+            if (span === width) return;
+            stopGlide();
+            span = width;
             // Start in the middle so both directions have room for a drag.
             const step = span / groups[0].childElementCount;
             offset = innerWidth <= 600 ? Math.floor(groups[0].childElementCount / 2) * step - (innerWidth - step) / 2
                 : span / 2 + 0.6 * step;
             row.scrollLeft = offset;
+            update();
         }
         measure();
         new ResizeObserver(measure).observe(groups[0]);
@@ -72,29 +110,49 @@ import { setupGalleryVideos } from "./gallery-videos.js";
         }
         row.lane = {
             visible: false,
+            get gliding() { return glide?.playState === "running"; },
+            needsFrame(enabled) {
+                const held = down != null || focused || expanded;
+                const manual = steering || Math.abs(velocity) > .025;
+                if (!desktop.matches || !track.animate || held || manual || hovering) {
+                    stopGlide();
+                    return enabled && !held && (manual || !hovering);
+                }
+                if (enabled && span) startGlide();
+                else if (glide?.playState === "running") glide.pause();
+                return false;
+            },
             advance(ms) {
                 if (down != null || focused || expanded) return;
                 if (steering) move(steering * ms * .26);
                 else if (Math.abs(velocity) > .025) {
                     move(velocity * ms);
                     velocity *= Math.exp(-ms / 285);
-                } else if (!hovering) move(.024 * ms);
+                } else if (!hovering) move(speed * ms);
             }
         };
         lanes.push(row.lane);
         laneObserver.observe(row);
 
         const lane = row.parentElement;
-        lane.onpointerenter = event => hovering = event.pointerType === "mouse";
-        lane.onpointerleave = () => hovering = false;
+        lane.onpointerenter = event => {
+            hovering = event.pointerType === "mouse";
+            update();
+        };
+        lane.onpointerleave = () => {
+            hovering = false;
+            update();
+        };
         for (const edge of lane.querySelectorAll(".home-showcase-marquee-edge")) {
             edge.onpointerenter = event => {
                 if (event.pointerType !== "mouse" || event.buttons || down != null || edge === ignoredEdge) return;
                 steering = edge.classList.contains("home-showcase-marquee-edge--left") ? -1 : 1;
+                update();
             };
             edge.onpointerleave = () => {
                 ignoredEdge = null;
                 steering = 0;
+                update();
             };
         }
         for (const card of row.querySelectorAll("a")) {
@@ -111,11 +169,15 @@ import { setupGalleryVideos } from "./gallery-videos.js";
             row.scrollLeft += shift;
             offset = row.scrollLeft;
         }
-        row.onfocusin = event => {
+        row.addEventListener("focusin", event => {
             focused = event.target.matches(":focus-visible");
+            update();
             if (focused) reveal(event.target);
-        };
-        row.onfocusout = () => focused = false;
+        });
+        row.addEventListener("focusout", () => {
+            focused = false;
+            update();
+        });
         row.ondragstart = event => event.preventDefault();
         row.onpointerdown = event => {
             if (!event.isPrimary || event.button !== 0) return;
@@ -123,6 +185,7 @@ import { setupGalleryVideos } from "./gallery-videos.js";
             dragging = false;
             velocity = 0;
             down = event.pointerId;
+            update();
             lastX = event.clientX;
             lastTime = event.timeStamp;
         };
@@ -146,6 +209,7 @@ import { setupGalleryVideos } from "./gallery-videos.js";
             ignoredEdge = touch ? null : document.elementFromPoint(event.clientX, event.clientY)
                 ?.closest(".home-showcase-marquee-edge");
             if (ignoredEdge || paused || event.type === "pointercancel" || event.timeStamp - lastTime > 60) velocity = 0;
+            update();
         }
         addEventListener("pointerup", finish, true);
         addEventListener("pointercancel", finish, true);
@@ -153,6 +217,7 @@ import { setupGalleryVideos } from "./gallery-videos.js";
             expanded?.classList.remove("expanded");
             expanded?.dispatchEvent(new Event("expandedchange"));
             expanded = null;
+            update();
         }
         document.addEventListener("pointerdown", event => {
             if (!expanded?.contains(event.target)) close();
@@ -168,6 +233,7 @@ import { setupGalleryVideos } from "./gallery-videos.js";
             if (touch && event.detail && card && card !== expanded) {
                 event.preventDefault();
                 expanded = card;
+                update();
                 card.classList.add("expanded");
                 card.dispatchEvent(new Event("expandedchange"));
                 reveal(card);
@@ -185,6 +251,7 @@ import { setupGalleryVideos } from "./gallery-videos.js";
         update();
     }
     document.querySelectorAll(".home-showcase-marquee-row").forEach(setup);
+    desktop.addEventListener("change", update);
     document.addEventListener("visibilitychange", update);
     reduced.addEventListener("change", () => setPaused(reduced.matches));
     toggle.hidden = false;

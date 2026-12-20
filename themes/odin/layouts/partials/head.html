@@ -72,7 +72,7 @@
 {{- $siteID := printf "%s#website" $base -}}
 {{- $sameAs := slice
     "https://github.com/odin-lang/Odin"
-    "https://discord.gg/vafXTdubwr"
+    ("/discord" | absURL)
     "https://www.twitch.tv/ginger_bill"
     "https://www.youtube.com/channel/UCUSck1dOH7VKmG4lRW7tZXg" -}}
 {{- with .Site.Params.twitter }}{{ $sameAs = $sameAs | append (printf "https://x.com/%s" (strings.TrimPrefix "@" .)) }}{{ end -}}

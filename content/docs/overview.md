@@ -4629,7 +4629,7 @@ Thus, when necessity calls for it, **the entire literature and community of C is
 
 You can also make your experience navigating Odin code easier by installing a [syntax highlighter](https://en.wikipedia.org/wiki/Syntax_highlighting) and/or a [language server](https://en.wikipedia.org/wiki/Language_Server_Protocol), which do exist for some editors (e.g. VS Code, Vim, Sublime Text, and Emacs) and work well enough to make using Odin comfortable. See [the list of text editors that have support for Odin code](https://github.com/odin-lang/Odin/wiki/Odin-Libs#editor-support) for known examples.
 
-Finally, you can ask for help on [the Odin forum](https://forum.odin-lang.org) or from [the Odin community on Discord](https://discord.gg/vafXTdubwr).
+Finally, you can ask for help on [the Odin forum](https://forum.odin-lang.org) or from [the Odin community on Discord](/discord).
 
 There's a collection of other [libraries created by the Odin community](https://github.com/odin-lang/Odin/wiki/Odin-Libs) that may also be helpful.
 

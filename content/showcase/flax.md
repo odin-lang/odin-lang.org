@@ -11,6 +11,7 @@ type: redirect
 redirect: https://github.com/ryncarmichael/Flax
 showcase_description: A general-purpose, high-speed assembly language compiler and runtime, designed for safely teaching low-level programming in schools and universities.
 showcase_kind: Tools
+showcase_topics: [Languages, Education]
 showcase_model: Non-commercial
 showcase_platforms: linux,macos
 showcase_preview: /images/showcase/flax.png

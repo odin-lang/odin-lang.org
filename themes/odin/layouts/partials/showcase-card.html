@@ -11,7 +11,7 @@
 
 {{- $preview := $project.Params.showcase_preview | default $project.Params.game_preview -}}
 {{- $video := $project.Params.showcase_video | default $project.Params.game_video -}}
-{{- $description := $project.Params.showcase_description | default $project.Params.game_description -}}
+{{- $description := $project.Params.showcase_description | default $project.Params.game_description | default "" -}}
 {{- $href := $project.Params.redirect | default $project.RelPermalink -}}
 {{- $isGame := isset $project.Params "game_platform" -}}
 {{- $cta := "Visit project" -}}
@@ -23,6 +23,7 @@
 
 <a
     class="showcase-spotlight-card{{ if $project.Params.showcase_media_fit }} showcase-spotlight-card--{{ $project.Params.showcase_media_fit }}{{ end }}{{ if $isMarquee }} showcase-marquee-card{{ end }}"
+    {{ if not (or $isGame $isMarquee) }}data-topics="{{ $project.Params.showcase_kind }}{{ with $project.Params.showcase_topics }} {{ delimit . " " }}{{ end }}"{{ end }}
     {{ if .duplicate }}tabindex="-1"{{ end }}
     href="{{ $href }}"
     target="_blank"
@@ -46,7 +47,7 @@
             {{ $name := printf "%s.mp4" (strings.TrimSuffix (path.Ext $video) (path.Base $video)) }}
             {{ range slice 384 256 }}
                 {{ $path := printf "/images/marquee/%d/%s" . $name }}
-                {{ if and (or $isMarquee (eq . 256)) (fileExists (printf "static%s" $path)) }}data-src-{{ . }}="{{ $path }}"{{ end }}
+                {{ if fileExists (printf "static%s" $path) }}data-src-{{ . }}="{{ $path }}"{{ end }}
             {{ end }}
             controlslist="nofullscreen nodownload noremoteplayback"
             disablepictureinpicture
@@ -84,11 +85,20 @@
                 {{ with $project.Params.showcase_status }}<span>{{ . }}</span>{{ end }}
             {{- end -}}
         </div>
+        {{ if and $isGame (not $isMarquee) }}
+        <h3 class="showcase-spotlight-title">{{ $project.Title }}</h3>
+        {{ else }}
         <h2 class="showcase-spotlight-title{{ with $project.Params.showcase_title_size }} showcase-spotlight-title--{{ . }}{{ end }}">{{ $project.Title }}</h2>
-        {{ if $isMarquee }}<div class="showcase-marquee-reveal">{{ end }}
-        {{ with $project.Params.author }}<p class="showcase-spotlight-byline">by {{ . }}</p>{{ end }}
-        {{ with $description }}<p>{{ . }}</p>{{ end }}
-        <span class="showcase-spotlight-link">{{ $cta }}</span>
-        {{ if $isMarquee }}</div>{{ end }}
+        {{ end }}
+        {{ if not $isMarquee }}
+            {{ with $project.Params.author }}<p class="showcase-spotlight-byline">by {{ . }}</p>{{ end }}
+        {{ end }}
+        <div class="{{ if $isMarquee }}showcase-marquee-reveal{{ else }}gallery-details{{ if gt (len $description) 210 }} gallery-details--long{{ end }}{{ end }}">
+            {{ if $isMarquee }}
+                {{ with $project.Params.author }}<p class="showcase-spotlight-byline">by {{ . }}</p>{{ end }}
+            {{ end }}
+            {{ with $description }}<p>{{ . }}</p>{{ end }}
+            <span class="showcase-spotlight-link">{{ $cta }}</span>
+        </div>
     </div>
 </a>

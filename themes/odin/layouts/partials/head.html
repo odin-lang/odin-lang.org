@@ -156,6 +156,17 @@
 {{ if .IsHome }}
 <link href="/css/home.css" rel="stylesheet" />
 {{ partial "home-waves.html" . }}
+{{ else if and .IsSection (in (slice "games" "showcase") .Section) }}
+<link href="/css/gallery.css" rel="stylesheet" />
+{{ $wave := resources.Get "images/gallery-wave.svg" }}
+{{ $wide := $wave | resources.ExecuteAsTemplate "images/gallery-wide.svg" false | minify | fingerprint }}
+{{ $phone := $wave | resources.ExecuteAsTemplate "images/gallery-phone.svg" true | minify | fingerprint }}
+<style>
+    .gallery-header {
+        --gallery-wide: url("{{ $wide.RelPermalink }}");
+        --gallery-phone: url("{{ $phone.RelPermalink }}");
+    }
+</style>
 {{ end }}
 
 <title>{{ .Title }}{{ if not .IsHome }} | Odin Programming Language {{ end }}</title>

@@ -12,6 +12,7 @@ redirect: https://blickeditor.com/?lang=en
 showcase_description: A fully native nonlinear video editor built from scratch for an editing workflow that keeps up.
 showcase_hero_description: Blick is a fully native nonlinear video editor built from scratch for an editing workflow that keeps up.
 showcase_kind: Tools
+showcase_topics: [Graphics]
 showcase_model: Commercial
 showcase_platforms: windows,macos
 showcase_preview: /images/showcase/blick.svg

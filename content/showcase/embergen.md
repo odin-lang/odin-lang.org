@@ -11,6 +11,7 @@ type: redirect
 redirect: https://jangafx.com/software/embergen/
 showcase_description: Real-time volumetric fluid simulations for fire, smoke, and explosions.
 showcase_kind: Tools
+showcase_topics: [Graphics]
 showcase_model: Commercial
 showcase_platforms: windows,linux,macos
 showcase_preview: /images/showcase/embergen.svg

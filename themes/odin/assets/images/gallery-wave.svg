@@ -1,0 +1,30 @@
+{{/* Sample the homepage wave in a shallow band. The phone version uses
+     fewer, heavier lines and a closer crop of the same curves. */}}
+{{- $last := cond . 17 33 -}}
+{{- $scale := cond . 0.58 1.0 -}}
+{{- $offset := cond . 10.0 -310.0 -}}
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="-130 0 1260 220" preserveAspectRatio="none" fill="none" stroke="white" stroke-width="{{ cond . 1.65 1.18 }}">
+    {{ range $i := seq 0 $last }}
+        {{- $t := div (float $i) $last -}}
+        {{- $k := mul $t 63 -}}
+        {{- $path := "" -}}
+        {{- range $x := seq -130 42 1130 -}}
+            {{- $q := add (mul $x $scale) $offset -}}
+            {{- $a := add (div $q 104.0) (mul $k 0.022) -}}
+            {{- $b := sub (div $q 64.0) (mul $k 0.052) -}}
+            {{- $c := add (div $q 41.0) (mul $k 0.027) -}}
+            {{- $curve := add (mul 63 (math.Sin $a)) (mul 38 (math.Cos $b)) (mul 23 (math.Sin $c)) -}}
+            {{- $y := add 104 (mul 0.42 (add (mul 240 (sub $t 0.5)) $curve)) -}}
+            {{/* Cubic control points are one third of a 42-unit step along the tangent. */}}
+            {{- $slope := add (mul (div 63.0 104) (math.Cos $a)) (mul (div -38.0 64) (math.Sin $b)) (mul (div 23.0 41) (math.Cos $c)) -}}
+            {{- $dy := mul 14 0.42 $scale $slope -}}
+            {{- if eq $x -130 -}}
+                {{- $path = printf "M%d %.1fC%d %.1f" $x $y (add $x 14) (add $y $dy) -}}
+            {{- else -}}
+                {{- $join := cond (eq $x -88) " " "S" -}}
+                {{- $path = printf "%s%s%d %.1f %d %.1f" $path $join (sub $x 14) (sub $y $dy) $x $y -}}
+            {{- end -}}
+        {{- end -}}
+        <path d="{{ $path }}"/>
+    {{ end }}
+</svg>

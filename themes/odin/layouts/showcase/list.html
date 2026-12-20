@@ -1,25 +1,3 @@
 {{ define "main" }}
-{{ $showcaseProjects := .Pages.ByLastmod.Reverse }}
-<main id="main" tabindex="-1" class="showcase-page">
-    <section class="showcase-spotlights" id="projects">
-        <div class="container-xxl">
-            <header class="showcase-spotlights-heading">
-                <h1>Showcase</h1>
-                <p>Tools, libraries, and learning resources created by the Odin community, built with Odin.</p>
-            </header>
-
-            <div class="showcase-spotlights-list">
-                {{ range $project := $showcaseProjects }}
-                    {{ partial "showcase-card.html" (dict "project" $project) }}
-                {{ end }}
-            </div>
-
-            <aside class="showcase-submit">
-                <h2>Put your work on the map.</h2>
-                <a href="https://github.com/odin-lang/odin-lang.org/issues/new?title=Showcase%20project%20submission" target="_blank" rel="noopener noreferrer">Share your project</a>
-            </aside>
-        </div>
-    </section>
-</main>
-{{ partial "gallery-videos.html" . }}
+    {{ partial "gallery.html" . }}
 {{ end }}

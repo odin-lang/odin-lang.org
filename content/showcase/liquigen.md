@@ -11,6 +11,7 @@ type: redirect
 redirect: https://jangafx.com/software/liquigen/
 showcase_description: Real-time liquid simulations for water, blood, and slime with instant meshing.
 showcase_kind: Tools
+showcase_topics: [Graphics]
 showcase_model: Commercial
 showcase_platforms: windows,linux,macos
 showcase_preview: /images/showcase/liquigen.svg

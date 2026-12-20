@@ -650,31 +650,46 @@ case 20..<30:
 
 #### `#partial switch`
 
-With `enum` values:
+When switching on an `enum`, the compiler checks that every named member has an explicit case. This is useful if you add a member later, as the compiler will point out any switches you need to update.
+
 ```odin
-Foo :: enum {
-	A,
-	B,
-	C,
-	D,
+Light :: enum {
+	Red,
+	Yellow,
+	Green,
 }
 
-f := Foo.A
-switch f {
-case .A: fmt.println("A")
-case .B: fmt.println("B")
-case .C: fmt.println("C")
-case .D: fmt.println("D")
-case:    fmt.println("?")
+light_name :: proc(light: Light) -> string {
+	switch light {
+	case .Red:    return "red"
+	case .Yellow: return "yellow"
+	case .Green:  return "green"
+	case:         return "unknown"
+	}
 }
 
-#partial switch f {
-case .A: fmt.println("A")
-case .D: fmt.println("D")
+fmt.println(light_name(.Green))   // green
+fmt.println(light_name(Light(7))) // unknown
+```
+
+Buy why do we need a default case if we have handled every member? `Light(7)` is a value of type `Light`, but none of the members have the value `7`. Without the default case, execution would continue past the `switch` and reach the end of `light_name` without returning a string. We could also put `return "unknown"` after the `switch` instead.
+
+The default case matches any value that none of the other cases match. The compiler still checks that we have listed every member, so removing `case .Yellow` above would be a compile-time error.
+
+If you only want to handle some of the members, use `#partial switch`:
+```odin
+light := Light.Yellow
+#partial switch light {
+case .Red:   fmt.println("stop")
+case .Green: fmt.println("go")
 }
 ```
 
-With `union` types (see [Type switch statement](#type-switch-statement))
+This prints nothing. If we added a default case, it would also match `.Yellow`.
+
+See the [FAQ on why `#partial switch` is needed even with a catch-all `case:`](/docs/faq/#why-is-partial-switch-needed-when-there-is-a-catch-all-case).
+
+You can also use `#partial` with a [type switch](#type-switch-statement) on a `union`:
 ```odin
 Foo :: union {int, bool}
 f: Foo = 123
@@ -2596,16 +2611,23 @@ proc(x: int) -> bool
 proc(c: proc(x: int) -> bool) -> (i32, f32)
 ```
 
-Or you can assign them to a variable:
+You can assign procedures to variables and pass them as arguments like any other value:
 ```odin
 Callback :: proc() -> int
+
+print_result :: proc(f: Callback) {
+	fmt.println(f())
+}
+
 a: Callback // nil
 assert(a == nil)
 a = proc() -> int { return 0 }
-fmt.println(a()) // 0
+print_result(a) // 0
 a = proc() -> int { return 100 }
-fmt.println(a()) // 100
+print_result(a) // 100
 ```
+
+Here `a` is the procedure value and `a()` is the result of calling it. Odin procedures [do not capture local variables](/docs/faq/#does-odin-have-closures) from an enclosing procedure. If a callback needs access to that state, pass it as an argument.
 
 #### Calling conventions
 Odin supports the following calling conventions:

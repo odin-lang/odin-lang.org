@@ -498,7 +498,27 @@ And `#+private file` will be equivalent to automatically adding `@(private="file
 
 ### `@(raddbg_type_view=<string?>)`
 
-Adds a custom debug watch window rendering for the RAD Debugger. If no custom view rule string is set, then the Odin compiler will generate a specific view from the struct fields tags (reading the `fmt:"..."` style declarations).
+Specifies how the RAD Debugger displays a value in the watch window. For example, it can be used to display the first `len` integers pointed to by `data` as an array:
+
+```odin
+@(raddbg_type_view="rows($, array(data, len), len)")
+Buffer :: struct {
+	data: [^]int,
+	len:  int,
+}
+```
+
+If the view rule is omitted, the compiler can generate it from the struct's field tags. The following declaration generates the same rule:
+
+```odin
+@(raddbg_type_view)
+Buffer :: struct {
+	data: [^]int `raddbg:"array(data, len)"`,
+	len:  int,
+}
+```
+
+For each field, the compiler uses the `raddbg` tag if present. Otherwise it translates supported `fmt` tags into view rules. For example, replacing `raddbg:"array(data, len)"` with `fmt:",len"` above also generates `array(data, len)`. Use `raddbg:"-"` to omit a field from the generated view.
 
 ### `@(require=<boolean?>)`
 
